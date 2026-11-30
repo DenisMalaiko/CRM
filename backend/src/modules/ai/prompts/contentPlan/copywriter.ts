@@ -58,6 +58,22 @@ Posts in this plan MUST reflect the holiday theme in their copy:
 - Maintain a festive, thematic tone throughout while keeping it authentic to the brand`;
 }
 
+export function copywriterAudienceBlock(audienceBlock: string) {
+  return `## TARGET AUDIENCE (MUST SHAPE YOUR COPY)
+
+The following audience is the PRIMARY READER of this content. Every word you write must resonate with THEM specifically.
+
+${audienceBlock}
+
+AUDIENCE-DRIVEN WRITING RULES:
+- HOOK must trigger one of their specific PAINS or DESIRES — not generic curiosity
+- THESIS must address their situation using language and references THEY would relate to (age, lifestyle, income context)
+- CTA must match their decision-making triggers — what makes THIS audience act?
+- Tone must feel like a conversation with THIS person — adapt formality, humor, and energy to their age range and lifestyle
+- If the audience has specific pains, the hook should agitate or empathize with that pain
+- If the audience has specific desires, the thesis should paint a picture of that desire being fulfilled`;
+}
+
 export function copywriterTaskBlock(
   strategyPosts: string,
   businessName: string,
