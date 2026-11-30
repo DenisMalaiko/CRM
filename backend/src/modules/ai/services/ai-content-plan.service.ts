@@ -18,11 +18,13 @@ import {
   copywriterSystemPrompt,
   copywriterIdeasContext,
   copywriterHolidayContext,
+  copywriterAudienceBlock,
   copywriterTaskBlock,
 } from '../prompts/contentPlan/copywriter';
 import {
   artDirectorSystemPrompt,
   artDirectorDesignSystemBlock,
+  artDirectorAudienceBlock,
   artDirectorTaskBlock,
 } from '../prompts/contentPlan/art-director';
 import {
@@ -32,6 +34,7 @@ import {
 import { z } from 'zod';
 import { FalImageService } from '../fal/fal-image.service';
 import { FalGenerateInput } from '../fal/fal.types';
+import { buildFalImagePrompt } from '../prompts/contentPlan/image-generator';
 
 export interface ContentPlanSettings {
   business: {
@@ -119,15 +122,18 @@ export class AiContentPlanService {
       business.name,
       language,
       settings.ideas,
+      settings.audiences,
       settings.holidayName,
     );
     this.logger.log(`Copywriter done: ${withCopy.posts.length} posts`);
 
+    const audienceBlock = this.base.getAudiences(settings.audiences);
     const final = await this.runArtDirector(
       withCopy.posts,
       business.name,
       language,
       settings.designSystem,
+      audienceBlock,
     );
     this.logger.log(`Art Director done: ${final.posts.length} posts`);
 
@@ -140,6 +146,8 @@ export class AiContentPlanService {
       withPhotos,
       language,
       settings.business.id,
+      settings.designSystem,
+      audienceBlock,
     );
     this.logger.log(`Image Generator done: ${withImages.length} posts`);
 
@@ -179,10 +187,12 @@ export class AiContentPlanService {
     businessName: string,
     language: string,
     ideas: ContentPlanSettings['ideas'],
+    audiences: ContentPlanSettings['audiences'],
     holidayName?: string,
   ) {
     const postsJson = JSON.stringify(posts, null, 2);
     const ideasBlock = ideas.length ? this.base.getIdeas(ideas) : '';
+    const audienceBlock = this.base.getAudiences(audiences);
 
     const contextBlock = holidayName
       ? copywriterHolidayContext(holidayName)
@@ -191,6 +201,7 @@ export class AiContentPlanService {
     const prompt = [
       copywriterSystemPrompt(),
       contextBlock,
+      audienceBlock ? copywriterAudienceBlock(audienceBlock) : '',
       copywriterTaskBlock(postsJson, businessName, language),
     ]
       .filter(Boolean)
@@ -206,12 +217,14 @@ export class AiContentPlanService {
     businessName: string,
     language: string,
     designSystem?: ContentPlanSettings['designSystem'],
+    audienceBlock?: string,
   ) {
     const postsJson = JSON.stringify(posts, null, 2);
 
     const prompt = [
       artDirectorSystemPrompt(),
       designSystem ? artDirectorDesignSystemBlock(designSystem) : '',
+      audienceBlock ? artDirectorAudienceBlock(audienceBlock) : '',
       artDirectorTaskBlock(postsJson, businessName, language),
     ]
       .filter(Boolean)
@@ -280,6 +293,8 @@ export class AiContentPlanService {
     posts: TContentPlanPost[],
     language: string,
     businessId: string,
+    designSystem?: ContentPlanSettings['designSystem'],
+    audienceContext?: string,
   ): Promise<TContentPlanPost[]> {
     const FORMAT_ASPECT_RATIO: Record<string, '4:5' | '9:16'> = {
       POST: '4:5',
@@ -287,34 +302,34 @@ export class AiContentPlanService {
       STORIES: '9:16',
     };
 
-    const overlayLang: 'uk' | 'en' = language === 'uk' ? 'uk' : 'en';
+    const overlayLang: 'uk' | 'en' = language === 'ua' ? 'uk' : 'en';
 
     return Promise.all(
       posts.map(async (post) => {
         try {
           const overlayTexts = post.overlayTexts?.[overlayLang] ?? [];
-          const textParts = overlayTexts.map((ot) => `${ot.type}: ${ot.text}`);
+          const hasPhoto = !!post.photos?.[0]?.url;
+
+          const fullPrompt = buildFalImagePrompt({
+            designReference: post.designReference,
+            overlayTexts,
+            designSystem,
+            hasPhoto,
+            format: post.format,
+            language,
+            audienceContext,
+          });
 
           const input: FalGenerateInput = {
-            prompt: post.designReference,
-            text: textParts.join(' | '),
+            prompt: fullPrompt,
             photoUrl: post.photos?.[0]?.url,
-            referenceUrls: [], // TODO: forward designSystem reference image URLs when available
+            referenceUrls: [],
             aspectRatio: FORMAT_ASPECT_RATIO[post.format] ?? '4:5',
           };
 
-          const hasImages = !!input.photoUrl || input.referenceUrls.length > 0;
-
           this.logger.log(
-            `[Day ${post.day}] format=${post.format} aspect=${input.aspectRatio} photo=${input.photoUrl ? 'yes' : 'no'} text="${input.text.slice(0, 60)}"`,
+            `[Day ${post.day}] format=${post.format} photo=${hasPhoto ? 'yes' : 'no'} texts=${overlayTexts.length}`,
           );
-
-          if (!hasImages) {
-            this.logger.warn(
-              `[Day ${post.day}] Skipped — /edit endpoints require at least one image`,
-            );
-            return { ...post, generatedImages: [] };
-          }
 
           const result = await this.falImageService.generateForPost(
             input,

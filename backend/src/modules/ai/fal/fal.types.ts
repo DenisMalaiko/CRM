@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export interface FalGenerateInput {
   prompt: string;
-  text: string;
+  text?: string;
   photoUrl?: string;
   referenceUrls: string[];
   aspectRatio?: '1:1' | '4:5' | '9:16' | '16:9';

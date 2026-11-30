@@ -132,6 +132,18 @@ RULES:
 - If brand decorative motifs exist, mention them in designReference where appropriate`;
 }
 
+export function artDirectorAudienceBlock(audienceBlock: string) {
+  return `## TARGET AUDIENCE (MUST INFLUENCE VISUAL DIRECTION)
+
+${audienceBlock}
+
+AUDIENCE-DRIVEN VISUAL RULES:
+- designReference must describe visuals that RESONATE with this specific audience — their age, lifestyle, and aesthetic preferences
+- Color mood and energy level should match the audience's expectations (younger → vibrant, bold; professional → clean, structured; luxury → minimal, elegant)
+- overlayTexts tone and word choice must feel native to THIS audience — use their language style
+- Scene composition should reflect environments and contexts familiar to the audience`;
+}
+
 export function artDirectorTaskBlock(
   postsWithCopy: string,
   businessName: string,

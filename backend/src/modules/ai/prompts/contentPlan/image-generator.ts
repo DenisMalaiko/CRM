@@ -1,0 +1,309 @@
+export interface DesignSystemForPrompt {
+  colors: Record<string, string>;
+  gradients: Record<string, unknown>[];
+  typography: Record<string, unknown>;
+  radius: string;
+  border: Record<string, string>;
+  shadow: Record<string, string>;
+  spacing: Record<string, string>;
+  brandElements: Record<string, unknown>;
+  composition: Record<string, unknown>;
+  scene: Record<string, unknown>;
+}
+
+interface OverlayText {
+  type: string;
+  text: string;
+}
+
+interface BuildFalImagePromptParams {
+  designReference: string;
+  overlayTexts: OverlayText[];
+  designSystem?: DesignSystemForPrompt;
+  hasPhoto: boolean;
+  format: string;
+  language: string;
+  audienceContext?: string;
+}
+
+// Color token → text element mapping (from design system presets)
+// Headline uses 2 colors: Word 1 = primary, Word 2 = foreground
+// Subheadline uses 2 colors: Word 1 = accentForeground, Word 2 = mutedForeground
+// Description = secondary
+// CTA button: background = border, text = primaryForeground
+// List: background = muted, text = secondaryForeground, bullet = destructive
+// Canvas: background = background, accent line = accent
+const COLOR_TOKEN_MAP: Record<
+  string,
+  { word1: string; word2: string } | { single: string }
+> = {
+  headline: { word1: 'primary', word2: 'foreground' },
+  subheadline: { word1: 'accentForeground', word2: 'mutedForeground' },
+  body: { single: 'secondary' },
+  cta: { single: 'primaryForeground' },
+};
+
+const TYPOGRAPHY_ROLE_MAP: Record<string, string> = {
+  heading: 'headline',
+  subheading: 'subheadline',
+  cta: 'cta',
+};
+
+function buildDesignSystemBlock(ds: DesignSystemForPrompt): string {
+  const typo = ds.typography as Record<string, any>;
+  const comp = ds.composition as Record<string, any>;
+  const brand = ds.brandElements as Record<string, any>;
+  const colors = ds.colors;
+
+  const colorLines = Object.entries(colors)
+    .map(([k, v]) => `  --${k}: ${v};`)
+    .join('\n');
+
+  const gradientLines =
+    ds.gradients.length > 0
+      ? ds.gradients
+          .map((g: any) => {
+            const stops = (g.stops ?? [])
+              .map((s: any) => `${s.color} ${s.position}%`)
+              .join(', ');
+            return `  linear-gradient(${g.angle ?? 0}deg, ${stops})`;
+          })
+          .join('\n')
+      : '  none';
+
+  const typoLines = Object.entries(typo)
+    .map(([role, t]: [string, any]) => {
+      const colorMapping = COLOR_TOKEN_MAP[role];
+      let colorRule: string;
+      if (colorMapping && 'word1' in colorMapping) {
+        colorRule = `color: DUAL — first word(s) ${colors[colorMapping.word1] ?? 'inherit'}, remaining words ${colors[colorMapping.word2] ?? 'inherit'};`;
+      } else if (colorMapping && 'single' in colorMapping) {
+        colorRule = `color: ${colors[colorMapping.single] ?? 'inherit'};`;
+      } else {
+        colorRule = `color: inherit;`;
+      }
+
+      return `  .${role} {
+    font-family: "${t.fontFamily}", ${t.fontClassification ?? 'sans-serif'};
+    font-weight: ${t.weight};
+    text-transform: ${t.case};
+    letter-spacing: ${t.letterSpacing};
+    line-height: ${t.lineHeight};
+    font-size: ${t.sizePercent}% of image height;
+    ${colorRule}
+  }`;
+    })
+    .join('\n');
+
+  const motifs = brand.decorativeMotifs ?? [];
+  const elements = brand.graphicElements ?? [];
+
+  return `DESIGN SYSTEM (use these EXACT values):
+
+COLOR TOKENS:
+${colorLines}
+
+COLOR MAPPING FOR TEXT ELEMENTS:
+  Headline: first word(s) in ${colors.primary ?? '#000'}, remaining words in ${colors.foreground ?? '#000'} — creates a two-tone heading effect
+  Subheadline: first word(s) in ${colors.accentForeground ?? '#000'}, remaining words in ${colors.mutedForeground ?? '#666'}
+  Description text: ${colors.secondary ?? '#000'}
+  CTA button: background ${colors.border ?? '#000'}, text ${colors.primaryForeground ?? '#FFF'}
+  Canvas background: ${colors.background ?? '#FFF'}
+  Accent line/decoration: ${colors.accent ?? '#000'}
+
+GRADIENTS:
+${gradientLines}
+
+TYPOGRAPHY:
+${typoLines}
+
+SHAPES & SPACING:
+  border-radius: ${ds.radius};
+  border: ${ds.border.width ?? '0'} ${ds.border.style ?? 'none'} ${ds.border.color ?? 'transparent'};
+  box-shadow: ${ds.shadow.offsetX ?? '0'} ${ds.shadow.offsetY ?? '0'} ${ds.shadow.blur ?? '0'} ${ds.shadow.spread ?? '0'} ${ds.shadow.color ?? 'transparent'};
+  spacing-base: ${ds.spacing.baseUnit ?? '8px'};
+  content-padding: ${ds.spacing.contentPadding ?? '24px'};
+
+COMPOSITION:
+  layout: ${comp.layout ?? 'full-bleed'}
+  text-placement: ${comp.textPlacement ?? 'overlay'}
+  dominant-pattern: ${comp.dominantPattern ?? 'centered'}
+  negative-space: ${comp.negativeSpacePercent ?? 30}%
+  visual-hierarchy: ${comp.visualHierarchy ?? 'headline-first'}
+
+${motifs.length > 0 ? `BRAND DECORATIVE ELEMENTS: ${motifs.join(', ')}` : ''}
+${elements.length > 0 ? `GRAPHIC ACCENTS: ${JSON.stringify(elements)}` : ''}`;
+}
+
+function buildTextBlock(
+  overlayTexts: OverlayText[],
+  ds?: DesignSystemForPrompt,
+  language?: string,
+): string {
+  if (overlayTexts.length === 0) return '';
+
+  const typo = (ds?.typography ?? {}) as Record<string, any>;
+  const colors = ds?.colors ?? {};
+
+  const textItems = overlayTexts
+    .map((ot) => {
+      const typoRole = TYPOGRAPHY_ROLE_MAP[ot.type] ?? ot.type;
+      const style = typo[typoRole];
+      const colorMap = COLOR_TOKEN_MAP[typoRole];
+
+      const lines: string[] = [`  ${ot.type.toUpperCase()}: "${ot.text}"`];
+
+      if (style) {
+        lines.push(
+          `    font: "${style.fontFamily}", ${style.fontClassification ?? 'sans-serif'}`,
+        );
+        lines.push(`    weight: ${style.weight}`);
+        lines.push(`    case: ${style.case}`);
+        lines.push(`    letter-spacing: ${style.letterSpacing}`);
+        lines.push(`    line-height: ${style.lineHeight}`);
+        lines.push(`    size: ${style.sizePercent}% of image height`);
+      }
+
+      if (colorMap && 'word1' in colorMap) {
+        lines.push(
+          `    color: TWO-TONE — render the first word(s) in ${colors[colorMap.word1] ?? '#000'}, render the remaining words in ${colors[colorMap.word2] ?? '#000'}`,
+        );
+      } else if (colorMap && 'single' in colorMap) {
+        lines.push(`    color: ${colors[colorMap.single] ?? '#000'}`);
+      }
+
+      if (ot.type === 'cta') {
+        lines.push(`    button-background: ${colors.border ?? '#000'}`);
+        lines.push(
+          `    button-text-color: ${colors.primaryForeground ?? '#FFF'}`,
+        );
+        lines.push(`    button-border-radius: ${ds?.radius ?? '8px'}`);
+        lines.push(`    button-padding: 12px 24px`);
+        if (ds?.shadow) {
+          lines.push(
+            `    button-shadow: ${ds.shadow.offsetX ?? '0'} ${ds.shadow.offsetY ?? '0'} ${ds.shadow.blur ?? '0'} ${ds.shadow.color ?? 'transparent'}`,
+          );
+        }
+      }
+
+      return lines.join('\n');
+    })
+    .join('\n\n');
+
+  const langHint =
+    language === 'ua' ? 'Ukrainian (Cyrillic script)' : 'English';
+
+  return `TEXT TO RENDER ON THE IMAGE (MANDATORY):
+Language: ${langHint}
+
+${textItems}
+
+TEXT RENDERING RULES:
+- Render every line of text VERBATIM — exactly as written, no extra characters, no duplicate text, no other text anywhere in the frame
+- Each text element MUST use the EXACT typography style specified above (font family, weight, case, letter-spacing, size)
+- TWO-TONE HEADINGS: when a heading has two colors specified, split the text — render the first word(s) in color 1 and the remaining words in color 2. This creates a branded two-tone effect
+- HEADING: largest text, positioned in the top or center zone depending on composition
+- SUBHEADING: smaller supporting text, below the heading, also with two-tone coloring if specified
+- CTA: render as a ROUNDED BUTTON with the specified background color, text color, border-radius, padding, and shadow
+- Text MUST be clearly readable — if the photo background is busy, add a semi-transparent panel (60-80% opacity using ${colors.muted ?? colors.background ?? '#F5F5F5'}) behind the text area
+- If gradients exist in the design system, use them as the text background panel instead of solid color
+- Maintain proper text hierarchy: heading > subheading > cta in visual weight and size`;
+}
+
+function buildPhotoRule(hasPhoto: boolean): string {
+  if (hasPhoto) {
+    return `REFERENCE PHOTO MODE — PRESERVE THE ORIGINAL:
+The provided reference photo is the BASE of this image. Your ONLY job is to add a text overlay on top.
+
+MANDATORY PRESERVATION RULES:
+- Do NOT alter, recolor, crop, zoom, blur, or reframe the photograph
+- Do NOT add new objects, people, or elements to the scene
+- Do NOT change the lighting, color temperature, or saturation of the photo
+- Do NOT apply artistic filters or style transfer to the photo
+- Keep the original crop, camera angle, subject position, and background EXACTLY as-is
+
+WHAT YOU MUST DO:
+- Add text overlay elements ON TOP of the unmodified photo
+- Add a semi-transparent background panel behind text if needed for readability
+- Add brand decorative elements (if specified) as subtle accents — NOT covering the photo
+- The final image should look like a professional social media post with text overlaid on a real photograph`;
+  }
+
+  return `NO REFERENCE PHOTO — GENERATE BACKGROUND:
+No photo was provided. Generate an abstract branded background based on the design system colors and composition rules.
+
+BACKGROUND GENERATION RULES:
+- Use the brand colors from the design system as the primary palette
+- If gradients are defined, use them as the main background
+- Keep the background clean and simple — it exists to support the text, not compete with it
+- If brand decorative elements are specified, incorporate them subtly
+- Leave clear zones for text placement with sufficient contrast
+- The result should look like a professional branded social media graphic`;
+}
+
+function buildFormatZones(format: string): string {
+  const zones: Record<string, string> = {
+    POST: `FORMAT: Static Post (4:5 portrait)
+TEXT PLACEMENT ZONES:
+- HEADING: top 25% of image, horizontally centered
+- SUBHEADING: below heading, within top 40%
+- CTA BUTTON: bottom 20%, horizontally centered
+- Keep the middle zone (30-70% height) for the photo subject to breathe`,
+
+    REELS: `FORMAT: Reels (9:16 vertical video cover)
+TEXT PLACEMENT ZONES:
+- HEADING: center of image (40-60% height), large and bold
+- CTA BUTTON: bottom 15%, horizontally centered
+- No subheading — vertical format has limited text space
+- Avoid top 10% (UI elements) and bottom 5% (swipe area)`,
+
+    STORIES: `FORMAT: Stories (9:16 vertical)
+TEXT PLACEMENT ZONES:
+- HEADING: upper-center (25-45% height), punchy and minimal
+- CTA BUTTON: bottom 20%, horizontally centered
+- No subheading — keep minimal for quick consumption
+- Avoid top 15% (username bar) and bottom 10% (reply bar)`,
+  };
+
+  return zones[format] ?? zones['POST'];
+}
+
+export function buildFalImagePrompt(params: BuildFalImagePromptParams): string {
+  const {
+    designReference,
+    overlayTexts,
+    designSystem,
+    hasPhoto,
+    format,
+    language,
+    audienceContext,
+  } = params;
+
+  const sections = [
+    `ROLE: You are a professional social media graphic designer. You create polished, brand-consistent marketing visuals with beautiful typography for Instagram and social platforms.`,
+
+    audienceContext
+      ? `TARGET AUDIENCE — design for THESE people:\n${audienceContext}\n\nThe visual style, energy, and mood of the image must feel natural and appealing to this specific audience. Match the aesthetic to their age, lifestyle, and preferences.`
+      : '',
+
+    buildPhotoRule(hasPhoto),
+
+    buildFormatZones(format),
+
+    `SCENE DIRECTION:\n${designReference}`,
+
+    designSystem ? buildDesignSystemBlock(designSystem) : '',
+
+    buildTextBlock(overlayTexts, designSystem, language),
+
+    `CRITICAL RULES:
+- Do NOT render HEX color codes, opacity values, percentages, bounding boxes, debug labels, or layout measurements on the image
+- Do NOT add any text other than what is specified in TEXT TO RENDER — no watermarks, no logos, no extra words
+- Do NOT duplicate any text — each line appears exactly ONCE
+- The result must look like a professionally designed social media post, not an AI-generated image
+- All text must be sharp, properly kerned, and anti-aliased
+- If the design system specifies decorative brand elements, add them as subtle accents that complement but don't overshadow the text`,
+  ];
+
+  return sections.filter(Boolean).join('\n\n---\n\n');
+}
