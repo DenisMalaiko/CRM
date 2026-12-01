@@ -1,10 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { DesignSystemService } from './designSystem.service';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { S3Service } from '../../core/s3/s3.service';
+import { StorageUrlService } from '../../core/storage/storage-url.service';
 import { DESIGN_SYSTEM_PRESETS } from './designSystem.presets';
 
 const BUSINESS_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -69,9 +74,18 @@ describe('DesignSystemService', () => {
         { provide: PrismaService, useValue: prisma },
         {
           provide: AiService,
-          useValue: { analyzePhotoForDesignSystem: jest.fn() },
+          useValue: {
+            analyzePhotoForDesignSystem: jest.fn(),
+            describeGalleryPhoto: jest.fn().mockResolvedValue(''),
+          },
         },
         { provide: S3Service, useValue: { upload: jest.fn() } },
+        {
+          provide: StorageUrlService,
+          useValue: {
+            getPublicUrl: (key: string) => `https://cdn.test/${key}`,
+          },
+        },
       ],
     }).compile();
 
@@ -170,7 +184,10 @@ describe('DesignSystemService', () => {
     it('returns empty array when the business has no design systems', async () => {
       prisma.designSystem.findMany.mockResolvedValue([]);
 
-      const result = await service.getByBusinessId(OTHER_BUSINESS_ID, AGENCY_ID);
+      const result = await service.getByBusinessId(
+        OTHER_BUSINESS_ID,
+        AGENCY_ID,
+      );
 
       expect(result).toEqual([]);
     });
@@ -183,7 +200,10 @@ describe('DesignSystemService', () => {
       );
 
       const ownResult = await service.getByBusinessId(BUSINESS_ID, AGENCY_ID);
-      const otherResult = await service.getByBusinessId(OTHER_BUSINESS_ID, AGENCY_ID);
+      const otherResult = await service.getByBusinessId(
+        OTHER_BUSINESS_ID,
+        AGENCY_ID,
+      );
 
       expect(ownResult).toHaveLength(1);
       expect(otherResult).toHaveLength(0);
@@ -209,9 +229,9 @@ describe('DesignSystemService', () => {
     it('throws NotFoundException when the record does not exist', async () => {
       prisma.designSystem.findUnique.mockResolvedValue(null);
 
-      await expect(service.getById('non-existent-id', AGENCY_ID)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.getById('non-existent-id', AGENCY_ID),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -273,9 +293,9 @@ describe('DesignSystemService', () => {
     it('throws NotFoundException when the source does not exist', async () => {
       prisma.designSystem.findUnique.mockResolvedValue(null);
 
-      await expect(service.duplicate('ghost-id', BUSINESS_ID, AGENCY_ID)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.duplicate('ghost-id', BUSINESS_ID, AGENCY_ID),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -287,10 +307,13 @@ describe('DesignSystemService', () => {
       const created = makeDs({ name: 'My System' });
       prisma.designSystem.create.mockResolvedValue(created);
 
-      const result = await service.create({
-        name: 'My System',
-        businessId: BUSINESS_ID,
-      }, AGENCY_ID);
+      const result = await service.create(
+        {
+          name: 'My System',
+          businessId: BUSINESS_ID,
+        },
+        AGENCY_ID,
+      );
 
       const { data } = prisma.designSystem.create.mock.calls[0][0];
       expect(data.name).toBe('My System');
@@ -323,12 +346,15 @@ describe('DesignSystemService', () => {
       const colors: any = { background: '#000', foreground: '#fff' };
       prisma.designSystem.create.mockResolvedValue(makeDs({ colors }));
 
-      await service.create({
-        name: 'X',
-        businessId: BUSINESS_ID,
-        colors,
-        radius: '4px',
-      }, AGENCY_ID);
+      await service.create(
+        {
+          name: 'X',
+          businessId: BUSINESS_ID,
+          colors,
+          radius: '4px',
+        },
+        AGENCY_ID,
+      );
 
       const { data } = prisma.designSystem.create.mock.calls[0][0];
       expect(data.colors).toEqual(colors);
@@ -393,6 +419,296 @@ describe('DesignSystemService', () => {
       await expect(
         service.update('ghost-id', BUSINESS_ID, { name: 'X' }),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ─────────────────────────────────────────────
+  // addReferenceImage
+  // ─────────────────────────────────────────────
+  describe('addReferenceImage', () => {
+    const mockFile = {
+      originalname: 'photo.jpg',
+      buffer: Buffer.from('data'),
+      mimetype: 'image/jpeg',
+    } as Express.Multer.File;
+
+    let aiService: {
+      analyzePhotoForDesignSystem: jest.Mock;
+      describeGalleryPhoto: jest.Mock;
+    };
+    let s3Service: { upload: jest.Mock };
+
+    beforeEach(() => {
+      aiService = module.get(AiService);
+      s3Service = module.get(S3Service);
+      aiService.describeGalleryPhoto = jest
+        .fn()
+        .mockResolvedValue('A product on white background');
+      s3Service.upload = jest.fn().mockResolvedValue(undefined);
+    });
+
+    it('appends a new reference image and returns the updated design system', async () => {
+      const existing = makeDs({ referenceImages: [] });
+      const updated = makeDs({
+        referenceImages: [
+          {
+            url: 'https://cdn.test/key.jpg',
+            description: 'A product on white background',
+            addedAt: new Date().toISOString(),
+          },
+        ],
+      });
+      prisma.designSystem.findUnique.mockResolvedValue(existing);
+      prisma.designSystem.update.mockResolvedValue(updated);
+
+      const result = await service.addReferenceImage(
+        RECORD_ID,
+        mockFile,
+        AGENCY_ID,
+      );
+
+      expect(prisma.designSystem.update).toHaveBeenCalledTimes(1);
+      expect(result).toEqual(updated);
+    });
+
+    it('uploads the file to S3 before saving', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+      prisma.designSystem.update.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+
+      await service.addReferenceImage(RECORD_ID, mockFile, AGENCY_ID);
+
+      expect(s3Service.upload).toHaveBeenCalledTimes(1);
+      const [key, buffer, mime] = s3Service.upload.mock.calls[0];
+      expect(key).toMatch(/^design-system-sources\//);
+      expect(buffer).toBe(mockFile.buffer);
+      expect(mime).toBe(mockFile.mimetype);
+    });
+
+    it('calls describeGalleryPhoto to generate image description', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+      prisma.designSystem.update.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+
+      await service.addReferenceImage(RECORD_ID, mockFile, AGENCY_ID);
+
+      expect(aiService.describeGalleryPhoto).toHaveBeenCalledWith(
+        mockFile.buffer,
+        mockFile.mimetype,
+        'en',
+      );
+    });
+
+    it('includes the AI description in the saved reference image entry', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+      prisma.designSystem.update.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+
+      await service.addReferenceImage(RECORD_ID, mockFile, AGENCY_ID);
+
+      const { data } = prisma.designSystem.update.mock.calls[0][0];
+      expect(data.referenceImages).toHaveLength(1);
+      expect(data.referenceImages[0].description).toBe(
+        'A product on white background',
+      );
+    });
+
+    it('throws NotFoundException when design system does not exist', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.addReferenceImage('ghost-id', mockFile, AGENCY_ID),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws ForbiddenException when the target is a preset', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ isPreset: true, businessId: null }),
+      );
+
+      await expect(
+        service.addReferenceImage(RECORD_ID, mockFile, AGENCY_ID),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws ForbiddenException when businessId does not belong to the agency', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ businessId: OTHER_BUSINESS_ID }),
+      );
+
+      await expect(
+        service.addReferenceImage(RECORD_ID, mockFile, AGENCY_ID),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws BadRequestException when the design system already has 10 reference images', async () => {
+      const tenImages = Array.from({ length: 10 }, (_, i) => ({
+        url: `key-${i}.jpg`,
+        description: `Image ${i}`,
+        addedAt: new Date().toISOString(),
+      }));
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: tenImages }),
+      );
+
+      await expect(
+        service.addReferenceImage(RECORD_ID, mockFile, AGENCY_ID),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('does not call S3 upload when guard checks fail', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.addReferenceImage('ghost-id', mockFile, AGENCY_ID),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(s3Service.upload).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─────────────────────────────────────────────
+  // removeReferenceImage
+  // ─────────────────────────────────────────────
+  describe('removeReferenceImage', () => {
+    const images = [
+      {
+        url: 'key-0.jpg',
+        description: 'First',
+        addedAt: '2024-01-01T00:00:00.000Z',
+      },
+      {
+        url: 'key-1.jpg',
+        description: 'Second',
+        addedAt: '2024-01-02T00:00:00.000Z',
+      },
+      {
+        url: 'key-2.jpg',
+        description: 'Third',
+        addedAt: '2024-01-03T00:00:00.000Z',
+      },
+    ];
+
+    it('removes the image at the specified index and updates the record', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: images }),
+      );
+      prisma.designSystem.update.mockResolvedValue(
+        makeDs({ referenceImages: [images[0], images[2]] }),
+      );
+
+      await service.removeReferenceImage(RECORD_ID, 1, AGENCY_ID);
+
+      const { data } = prisma.designSystem.update.mock.calls[0][0];
+      expect(data.referenceImages).toHaveLength(2);
+      expect(data.referenceImages[0].url).toBe('key-0.jpg');
+      expect(data.referenceImages[1].url).toBe('key-2.jpg');
+    });
+
+    it('removes the first image (index 0) correctly', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: images }),
+      );
+      prisma.designSystem.update.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+
+      await service.removeReferenceImage(RECORD_ID, 0, AGENCY_ID);
+
+      const { data } = prisma.designSystem.update.mock.calls[0][0];
+      expect(data.referenceImages[0].url).toBe('key-1.jpg');
+    });
+
+    it('removes the last image (index = length - 1) correctly', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: images }),
+      );
+      prisma.designSystem.update.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+
+      await service.removeReferenceImage(RECORD_ID, 2, AGENCY_ID);
+
+      const { data } = prisma.designSystem.update.mock.calls[0][0];
+      expect(data.referenceImages).toHaveLength(2);
+      expect(data.referenceImages[1].url).toBe('key-1.jpg');
+    });
+
+    it('throws NotFoundException when design system does not exist', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.removeReferenceImage('ghost-id', 0, AGENCY_ID),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws ForbiddenException when the target is a preset', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ isPreset: true, businessId: null }),
+      );
+
+      await expect(
+        service.removeReferenceImage(RECORD_ID, 0, AGENCY_ID),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws ForbiddenException when businessId does not belong to the agency', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ businessId: OTHER_BUSINESS_ID }),
+      );
+
+      await expect(
+        service.removeReferenceImage(RECORD_ID, 0, AGENCY_ID),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws BadRequestException when imageIndex is negative', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: images }),
+      );
+
+      await expect(
+        service.removeReferenceImage(RECORD_ID, -1, AGENCY_ID),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException when imageIndex equals the array length', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: images }),
+      );
+
+      await expect(
+        service.removeReferenceImage(RECORD_ID, 3, AGENCY_ID),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException when referenceImages is empty and any index is provided', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(
+        makeDs({ referenceImages: [] }),
+      );
+
+      await expect(
+        service.removeReferenceImage(RECORD_ID, 0, AGENCY_ID),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('does not call update when guard checks fail', async () => {
+      prisma.designSystem.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.removeReferenceImage('ghost-id', 0, AGENCY_ID),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(prisma.designSystem.update).not.toHaveBeenCalled();
     });
   });
 

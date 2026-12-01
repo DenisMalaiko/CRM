@@ -20,6 +20,17 @@ export type TGradient = {
   stops: { color: string; position: number }[];
 };
 
+export type TTextStroke = {
+  width: string;
+  color: string;
+};
+
+export type TTextBackground = {
+  color: string;
+  padding: string;
+  borderRadius: string;
+};
+
 export type TTypographyLevel = {
   fontFamily: string;
   fontClassification: string;
@@ -28,6 +39,10 @@ export type TTypographyLevel = {
   letterSpacing: string;
   lineHeight: number;
   sizePercent: number;
+  opacity?: number;
+  stroke?: TTextStroke;
+  textDecoration?: string;
+  textBackground?: TTextBackground;
 };
 
 export type TTypography = {
@@ -35,6 +50,12 @@ export type TTypography = {
   subheadline: TTypographyLevel;
   body: TTypographyLevel;
   cta: TTypographyLevel;
+};
+
+export type TReferenceImage = {
+  url: string;
+  description: string;
+  addedAt: string;
 };
 
 export type TDesignSystem = {
@@ -77,6 +98,7 @@ export type TDesignSystem = {
     colorTemperatureK: number;
     environment: string;
   };
+  referenceImages: TReferenceImage[];
   createdAt: string;
   updatedAt: string;
 };

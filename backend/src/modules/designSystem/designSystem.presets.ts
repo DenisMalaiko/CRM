@@ -2,8 +2,20 @@ import { TDesignSystem } from './entities/designSystem.entity';
 
 type PresetData = Omit<
   TDesignSystem,
-  'id' | 'businessId' | 'isActive' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'businessId'
+  | 'isActive'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'referenceImages'
 >;
+
+const DEFAULT_TEXT_EXTRAS = {
+  opacity: 1,
+  stroke: { width: '0px', color: 'transparent' },
+  textDecoration: 'none' as const,
+  textBackground: { color: 'transparent', padding: '0px', borderRadius: '0px' },
+};
 
 const baseTypography = (
   headlineFamily: string,
@@ -19,6 +31,7 @@ const baseTypography = (
     letterSpacing: '0.02em',
     lineHeight: 1.1,
     sizePercent: 12,
+    ...DEFAULT_TEXT_EXTRAS,
   },
   subheadline: {
     fontFamily: headlineFamily,
@@ -28,6 +41,7 @@ const baseTypography = (
     letterSpacing: '0em',
     lineHeight: 1.3,
     sizePercent: 7,
+    ...DEFAULT_TEXT_EXTRAS,
   },
   body: {
     fontFamily: bodyFamily,
@@ -37,6 +51,7 @@ const baseTypography = (
     letterSpacing: '0em',
     lineHeight: 1.5,
     sizePercent: 5,
+    ...DEFAULT_TEXT_EXTRAS,
   },
   cta: {
     fontFamily: headlineFamily,
@@ -46,6 +61,7 @@ const baseTypography = (
     letterSpacing: '0.05em',
     lineHeight: 1.2,
     sizePercent: 5,
+    ...DEFAULT_TEXT_EXTRAS,
   },
 });
 
@@ -220,6 +236,7 @@ export const DESIGN_SYSTEM_PRESETS: PresetData[] = [
         letterSpacing: '0.08em',
         lineHeight: 1.1,
         sizePercent: 12,
+        ...DEFAULT_TEXT_EXTRAS,
       },
     },
     radius: '4px',
@@ -364,6 +381,7 @@ export const DESIGN_SYSTEM_PRESETS: PresetData[] = [
         letterSpacing: '0em',
         lineHeight: 1.2,
         sizePercent: 9,
+        ...DEFAULT_TEXT_EXTRAS,
       },
     },
     radius: '20px',
@@ -558,6 +576,7 @@ export const DESIGN_SYSTEM_PRESETS: PresetData[] = [
         letterSpacing: '0.01em',
         lineHeight: 1.2,
         sizePercent: 12,
+        ...DEFAULT_TEXT_EXTRAS,
       },
     },
     radius: '8px',
@@ -687,6 +706,7 @@ export const DESIGN_SYSTEM_PRESETS: PresetData[] = [
         letterSpacing: '0.06em',
         lineHeight: 1.1,
         sizePercent: 13,
+        ...DEFAULT_TEXT_EXTRAS,
       },
     },
     radius: '2px',
@@ -781,7 +801,8 @@ export const DESIGN_SYSTEM_PRESETS: PresetData[] = [
       visualHierarchy: 'headline-first',
     },
     scene: {
-      lighting: 'warm golden hour light, long soft shadows, orange ambient glow',
+      lighting:
+        'warm golden hour light, long soft shadows, orange ambient glow',
       cameraLens: '35mm f/2.0',
       perspective: 'eye-level',
       depthOfField: 'medium f/4',
@@ -932,6 +953,7 @@ export const DESIGN_SYSTEM_PRESETS: PresetData[] = [
         letterSpacing: '0.01em',
         lineHeight: 1.15,
         sizePercent: 12,
+        ...DEFAULT_TEXT_EXTRAS,
       },
     },
     radius: '4px',

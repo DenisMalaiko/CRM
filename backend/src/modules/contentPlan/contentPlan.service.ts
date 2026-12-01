@@ -18,6 +18,7 @@ import {
   UpdateContentPlanPostDto,
 } from './dto/contentPlan.dto';
 import { TContentPlanPost } from './entities/contentPlan.entity';
+import { TReferenceImage } from '../designSystem/entities/designSystem.entity';
 import { getPhotoDescriptionText } from '../gallery/utils/photo-description.util';
 
 const CONTENT_PLAN_LIST_SELECT = {
@@ -118,7 +119,7 @@ export class ContentPlanService {
 
     const galleryPhotos = dto.photosIds?.length
       ? await this.prisma.galleryPhoto.findMany({
-          where: { id: { in: dto.photosIds } },
+          where: { id: { in: dto.photosIds }, businessId },
           select: { id: true, url: true, description: true },
         })
       : await this.prisma.galleryPhoto.findMany({
@@ -147,6 +148,7 @@ export class ContentPlanService {
           brandElements: true,
           composition: true,
           scene: true,
+          referenceImages: true,
         },
       });
       if (ds) {
@@ -154,13 +156,16 @@ export class ContentPlanService {
           colors: ds.colors as Record<string, string>,
           gradients: ds.gradients as Record<string, unknown>[],
           typography: ds.typography as Record<string, unknown>,
-          radius: ds.radius,
+          radius: ds.radius as string,
           border: ds.border as Record<string, string>,
           shadow: ds.shadow as Record<string, string>,
           spacing: ds.spacing as Record<string, string>,
           brandElements: ds.brandElements as Record<string, unknown>,
           composition: ds.composition as Record<string, unknown>,
           scene: ds.scene as Record<string, unknown>,
+          referenceImageUrls: (
+            (ds.referenceImages as TReferenceImage[]) ?? []
+          ).map((img) => this.storageUrlService.getPublicUrl(img.url)),
         };
       }
     }
@@ -229,7 +234,11 @@ export class ContentPlanService {
   ) {
     const plan = await this.prisma.contentPlan.findUnique({
       where: { id },
-      select: { postsJson: true, business: { select: { agencyId: true } } },
+      select: {
+        postsJson: true,
+        businessId: true,
+        business: { select: { agencyId: true } },
+      },
     });
 
     if (!plan || plan.business.agencyId !== agencyId)
@@ -245,7 +254,7 @@ export class ContentPlanService {
 
     if (photosIds) {
       const galleryPhotos = await this.prisma.galleryPhoto.findMany({
-        where: { id: { in: photosIds } },
+        where: { id: { in: photosIds }, businessId: plan.businessId },
         select: { id: true, url: true },
       });
 

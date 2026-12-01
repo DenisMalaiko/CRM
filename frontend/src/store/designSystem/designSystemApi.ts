@@ -81,6 +81,27 @@ export const designSystemApi = api.injectEndpoints({
         body: formData,
       }),
     }),
+
+    addReferenceImage: builder.mutation<
+      ApiResponse<TDesignSystem>,
+      { id: string; formData: FormData }
+    >({
+      query: ({ id, formData }) => ({
+        url: `/design-systems/${id}/reference-image`,
+        method: "POST",
+        body: formData,
+      }),
+    }),
+
+    removeReferenceImage: builder.mutation<
+      ApiResponse<TDesignSystem>,
+      { id: string; imageIndex: number }
+    >({
+      query: ({ id, imageIndex }) => ({
+        url: `/design-systems/${id}/reference-image/${imageIndex}`,
+        method: "DELETE",
+      }),
+    }),
   }),
   overrideExisting: false,
 });
@@ -94,4 +115,6 @@ export const {
   useUpdateDesignSystemMutation,
   useDeleteDesignSystemMutation,
   useCreateDesignSystemFromPhotoMutation,
+  useAddReferenceImageMutation,
+  useRemoveReferenceImageMutation,
 } = designSystemApi;
