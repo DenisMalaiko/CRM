@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Save, Trash2, Type, AlignLeft, List, RectangleHorizontal, Palette } from "lucide-react";
-import { TDesignSystem } from "../../../../../../../../models/DesignSystem";
+import { Save, Trash2, Type, AlignLeft, List, RectangleHorizontal, Palette, Plus, X, Loader2, Expand } from "lucide-react";
+import { TDesignSystem, TReferenceImage } from "../../../../../../../../models/DesignSystem";
 import { Fonts } from "../../../../../../../../const/Fonts";
 
 type Props = {
@@ -12,6 +12,9 @@ type Props = {
   onDraftChange: (draft: TDesignSystem) => void;
   onSave: (data: Partial<TDesignSystem>) => void;
   onDelete?: () => void;
+  onAddReferenceImage?: (file: File) => Promise<void>;
+  onRemoveReferenceImage?: (index: number) => Promise<void>;
+  referenceImageLoading?: boolean;
 };
 
 function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -79,7 +82,7 @@ const TABS = [
   { id: "button", label: "button", icon: RectangleHorizontal },
 ] as const;
 
-function DesignSystemPanel({ draft, original, activeElement, onActiveElementChange, onDraftChange, onSave, onDelete }: Props) {
+function DesignSystemPanel({ draft, original, activeElement, onActiveElementChange, onDraftChange, onSave, onDelete, onAddReferenceImage, onRemoveReferenceImage, referenceImageLoading }: Props) {
   const { t } = useTranslation();
   const isPreset = original.isPreset;
   const { name: _dn, ...draftFields } = draft;
@@ -114,6 +117,83 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
         <SectionLabel>{t('DesignSystem.spacing')}</SectionLabel>
         <TextInput label={t('DesignSystem.letterSpacing')} value={typo.letterSpacing} onChange={(v) => updateTypography(level, "letterSpacing", v)} />
         <TextInput label={t('DesignSystem.lineHeight')} value={typo.lineHeight} onChange={(v) => updateTypography(level, "lineHeight", Number(v) || 0)} />
+      </>
+    );
+  };
+
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onAddReferenceImage) return;
+    await onAddReferenceImage(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const renderReferenceImages = () => {
+    const images: TReferenceImage[] = draft.referenceImages ?? [];
+    return (
+      <>
+        <SectionLabel>{t('DesignSystem.referencePhotos')}</SectionLabel>
+        <p className="text-[11px] text-slate-400 mb-2">{t('DesignSystem.referencePhotosHint')}</p>
+
+        <div className="space-y-2">
+          {images.map((img, index) => (
+            <div key={`${img.url}-${index}`} className="relative group rounded-lg overflow-hidden border border-slate-200">
+              <img
+                src={img.url}
+                alt={img.description}
+                className="w-full h-32 object-cover"
+              />
+              <div
+                className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors cursor-pointer flex items-center justify-center"
+                onClick={() => setPreviewUrl(img.url)}
+              >
+                <Expand size={20} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow" />
+              </div>
+              {!isPreset && onRemoveReferenceImage && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); onRemoveReferenceImage(index); }}
+                  disabled={referenceImageLoading}
+                  className="absolute top-1.5 right-1.5 p-1 rounded-full bg-red-500 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer z-10"
+                >
+                  <X size={12} />
+                </button>
+              )}
+              <p className="absolute bottom-0 left-0 right-0 px-2 py-1 bg-black/50 text-white text-[10px] truncate opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                {img.description}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {!isPreset && onAddReferenceImage && images.length < 10 && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={referenceImageLoading}
+              className="mt-2 w-full flex items-center justify-center gap-1.5 py-2 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 text-xs hover:border-blue-400 hover:text-blue-600 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {referenceImageLoading ? (
+                <><Loader2 size={14} className="animate-spin" /> {t('DesignSystem.uploading')}</>
+              ) : (
+                <><Plus size={14} /> {t('DesignSystem.addPhoto')}</>
+              )}
+            </button>
+          </>
+        )}
+
+        {images.length >= 10 && (
+          <p className="text-[10px] text-slate-400 mt-1">{t('DesignSystem.maxPhotosReached')}</p>
+        )}
       </>
     );
   };
@@ -179,12 +259,16 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
             <SectionLabel>{t('DesignSystem.layout')}</SectionLabel>
             <TextInput label={t('DesignSystem.padding')} value={draft.spacing?.contentPadding || "32px"} onChange={(v) => updateDraft({ spacing: { ...draft.spacing, contentPadding: v } })} />
             <TextInput label={t('DesignSystem.radius')} value={draft.radius} onChange={(v) => updateDraft({ radius: v })} />
+            <div className="mt-3 pt-3 border-t border-slate-100">
+              {renderReferenceImages()}
+            </div>
           </>
         );
     }
   };
 
   return (
+    <>
     <div className="w-80 bg-white border-l border-slate-200 flex flex-col flex-shrink-0 overflow-hidden">
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 px-3 py-2 border-b border-slate-100">
@@ -233,6 +317,28 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
         </div>
       )}
     </div>
+
+    {/* Image lightbox */}
+    {previewUrl && (
+      <div
+        className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 cursor-pointer"
+        onClick={() => setPreviewUrl(null)}
+      >
+        <button
+          onClick={() => setPreviewUrl(null)}
+          className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+        >
+          <X size={20} />
+        </button>
+        <img
+          src={previewUrl}
+          alt="Preview"
+          className="max-w-[90vw] max-h-[90vh] object-contain rounded-lg shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
+    )}
+    </>
   );
 }
 

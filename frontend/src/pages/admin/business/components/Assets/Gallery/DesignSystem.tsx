@@ -16,6 +16,8 @@ import {
   useDuplicateDesignSystemMutation,
   useUpdateDesignSystemMutation,
   useDeleteDesignSystemMutation,
+  useAddReferenceImageMutation,
+  useRemoveReferenceImageMutation,
 } from "../../../../../../store/designSystem/designSystemApi";
 import {
   setPresets,
@@ -48,6 +50,8 @@ function DesignSystem() {
   const [duplicateSystem] = useDuplicateDesignSystemMutation();
   const [updateSystem] = useUpdateDesignSystemMutation();
   const [deleteSystem] = useDeleteDesignSystemMutation();
+  const [addRefImage, { isLoading: refImageLoading }] = useAddReferenceImageMutation();
+  const [removeRefImage] = useRemoveReferenceImageMutation();
 
   const { presets, businessSystems, selected, panelOpen } = useAppSelector(
     (state) => state.designSystemModule
@@ -167,6 +171,36 @@ function DesignSystem() {
       await deleteSystem({ id: targetId }).unwrap();
       dispatch(removeBusinessSystem(targetId));
       toast.success(t('DesignSystem.deleted'));
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  const handleAddReferenceImage = async (file: File) => {
+    if (!selected) return;
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res: ApiResponse<TDesignSystem> = await addRefImage({ id: selected.id, formData }).unwrap();
+      if (res?.data) {
+        dispatch(updateBusinessSystem(res.data));
+        dispatch(setSelected(res.data));
+        toast.success(t('DesignSystem.referenceImageAdded'));
+      }
+    } catch (error) {
+      showError(error);
+    }
+  };
+
+  const handleRemoveReferenceImage = async (imageIndex: number) => {
+    if (!selected) return;
+    try {
+      const res: ApiResponse<TDesignSystem> = await removeRefImage({ id: selected.id, imageIndex }).unwrap();
+      if (res?.data) {
+        dispatch(updateBusinessSystem(res.data));
+        dispatch(setSelected(res.data));
+        toast.success(t('DesignSystem.referenceImageRemoved'));
+      }
     } catch (error) {
       showError(error);
     }
@@ -328,6 +362,9 @@ function DesignSystem() {
                 onDraftChange={setDraft}
                 onSave={handleSave}
                 onDelete={selected.isPreset ? undefined : handleDelete}
+                onAddReferenceImage={selected.isPreset ? undefined : handleAddReferenceImage}
+                onRemoveReferenceImage={selected.isPreset ? undefined : handleRemoveReferenceImage}
+                referenceImageLoading={refImageLoading}
               />
             </div>
           </div>

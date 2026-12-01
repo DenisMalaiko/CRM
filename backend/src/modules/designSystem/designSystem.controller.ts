@@ -11,6 +11,8 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  ParseIntPipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
@@ -102,6 +104,38 @@ export class DesignSystemController {
     @Request() req,
   ) {
     return this.designSystemService.update(id, req.user.agencyId, dto);
+  }
+
+  @Post('/:id/reference-image')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
+  )
+  @ResponseMessage('Reference image added to design system')
+  async addReferenceImage(
+    @Param() { id }: DesignSystemIdParamDto,
+    @UploadedFile() file: Express.Multer.File,
+    @Request() req,
+  ) {
+    if (!file) throw new BadRequestException('Image file is required');
+    return this.designSystemService.addReferenceImage(
+      id,
+      file,
+      req.user.agencyId,
+    );
+  }
+
+  @Delete('/:id/reference-image/:imageIndex')
+  @ResponseMessage('Reference image removed from design system')
+  async removeReferenceImage(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('imageIndex', ParseIntPipe) imageIndex: number,
+    @Request() req,
+  ) {
+    return this.designSystemService.removeReferenceImage(
+      id,
+      imageIndex,
+      req.user.agencyId,
+    );
   }
 
   @Delete('/:id')

@@ -34,7 +34,10 @@ import {
 import { z } from 'zod';
 import { FalImageService } from '../fal/fal-image.service';
 import { FalGenerateInput } from '../fal/fal.types';
-import { buildFalImagePrompt } from '../prompts/contentPlan/image-generator';
+import {
+  buildFalImagePrompt,
+  DesignSystemForPrompt,
+} from '../prompts/contentPlan/image-generator';
 
 export interface ContentPlanSettings {
   business: {
@@ -81,17 +84,8 @@ export interface ContentPlanSettings {
     url: string;
     description: string;
   }[];
-  designSystem?: {
-    colors: Record<string, string>;
-    gradients: Record<string, unknown>[];
-    typography: Record<string, unknown>;
-    radius: string;
-    border: Record<string, string>;
-    shadow: Record<string, string>;
-    spacing: Record<string, string>;
-    brandElements: Record<string, unknown>;
-    composition: Record<string, unknown>;
-    scene: Record<string, unknown>;
+  designSystem?: DesignSystemForPrompt & {
+    referenceImageUrls?: string[];
   };
 }
 
@@ -323,7 +317,7 @@ export class AiContentPlanService {
           const input: FalGenerateInput = {
             prompt: fullPrompt,
             photoUrl: post.photos?.[0]?.url,
-            referenceUrls: [],
+            referenceUrls: designSystem?.referenceImageUrls ?? [],
             aspectRatio: FORMAT_ASPECT_RATIO[post.format] ?? '4:5',
           };
 

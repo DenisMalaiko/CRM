@@ -474,6 +474,14 @@
     "shape": "Shape",
     "shadowBlur": "Shadow blur",
     "shadowColor": "Shadow color",
-    "bullet": "Bullet"
+    "bullet": "Bullet",
+    "references": "Photos",
+    "referencePhotos": "Reference Photos",
+    "referencePhotosHint": "Photos that influence AI image generation style",
+    "addPhoto": "Add photo",
+    "uploading": "Uploading...",
+    "maxPhotosReached": "Maximum 10 photos reached",
+    "referenceImageAdded": "Reference photo added",
+    "referenceImageRemoved": "Reference photo removed"
   }
 }

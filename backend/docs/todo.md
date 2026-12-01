@@ -1,3 +1,23 @@
+## Reference Images для DesignSystem — 2026-12-01
+
+### Plan
+- [ ] Крок 1: Prisma-міграція — додати `referenceImages` поле
+- [ ] Крок 2: Entity тип — `TReferenceImage` + оновити `TDesignSystem`
+- [ ] Крок 3: Зберігати S3 URL при `createFromPhoto`
+- [ ] Крок 4: Новий endpoint `POST /:id/reference-image`
+- [ ] Крок 5: Endpoint `DELETE /:id/reference-image/:imageIndex`
+- [ ] Крок 6: Module update — імпорт `StorageModule`
+- [ ] Крок 7: Pipeline — прокинути referenceImages через ContentPlan → fal.ai
+- [ ] Крок 8: Duplicate — копіювати referenceImages
+- [ ] Quality gate: backend-reviewer + backend-tester
+
+### Notes
+- Міграція потрібна: так (`referenceImages Json @default("[]")`)
+- Залежні модулі: designSystem, contentPlan, ai
+- Ризики: немає — нове поле з default `[]` не ламає існуючі дані
+
+---
+
 ## Design System — модуль з пресетами та CRUD — 2026-11-08
 
 ### Plan

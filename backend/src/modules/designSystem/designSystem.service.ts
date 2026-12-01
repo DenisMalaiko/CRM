@@ -2,16 +2,19 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { S3Service } from '../../core/s3/s3.service';
+import { StorageUrlService } from '../../core/storage/storage-url.service';
 import { AiService } from '../ai/ai.service';
 import { DESIGN_SYSTEM_PRESETS } from './designSystem.presets';
 import {
   CreateDesignSystemDto,
   UpdateDesignSystemDto,
 } from './dto/designSystem.dto';
+import { TReferenceImage } from './entities/designSystem.entity';
 import { randomUUID } from 'crypto';
 
 @Injectable()
@@ -22,7 +25,21 @@ export class DesignSystemService {
     private readonly prisma: PrismaService,
     private readonly aiService: AiService,
     private readonly s3Service: S3Service,
+    private readonly storageUrlService: StorageUrlService,
   ) {}
+
+  private resolveReferenceUrls<T extends { referenceImages: unknown }>(
+    ds: T,
+  ): T {
+    const images = (ds.referenceImages as TReferenceImage[]) ?? [];
+    return {
+      ...ds,
+      referenceImages: images.map((img) => ({
+        ...img,
+        url: this.storageUrlService.getPublicUrl(img.url),
+      })),
+    };
+  }
 
   async getPresets() {
     const existing = await this.prisma.designSystem.findMany({
@@ -44,10 +61,11 @@ export class DesignSystemService {
   async getByBusinessId(businessId: string, agencyId: string) {
     await this.verifyBusinessOwnership(businessId, agencyId);
 
-    return this.prisma.designSystem.findMany({
+    const systems = await this.prisma.designSystem.findMany({
       where: { businessId },
       orderBy: { createdAt: 'desc' },
     });
+    return systems.map((ds) => this.resolveReferenceUrls(ds));
   }
 
   async getById(id: string, agencyId: string) {
@@ -60,7 +78,7 @@ export class DesignSystemService {
       await this.verifyBusinessOwnership(ds.businessId, agencyId);
     }
 
-    return ds;
+    return this.resolveReferenceUrls(ds);
   }
 
   async duplicate(id: string, businessId: string, agencyId: string) {
@@ -69,7 +87,7 @@ export class DesignSystemService {
     const source = await this.prisma.designSystem.findUnique({ where: { id } });
     if (!source) throw new NotFoundException('Design system not found');
 
-    return this.prisma.designSystem.create({
+    const created = await this.prisma.designSystem.create({
       data: {
         name: `${source.name} (Copy)`,
         businessId,
@@ -85,8 +103,10 @@ export class DesignSystemService {
         brandElements: source.brandElements ?? {},
         composition: source.composition ?? {},
         scene: source.scene ?? {},
+        referenceImages: source.referenceImages ?? [],
       },
     });
+    return this.resolveReferenceUrls(created);
   }
 
   async create(dto: CreateDesignSystemDto, agencyId: string) {
@@ -129,13 +149,12 @@ export class DesignSystemService {
       this.logger.warn('Failed to upload design system source photo to S3', e);
     }
 
-    const designTokens =
-      await this.aiService.analyzePhotoForDesignSystem(
-        file.buffer,
-        file.mimetype,
-      );
+    const designTokens = await this.aiService.analyzePhotoForDesignSystem(
+      file.buffer,
+      file.mimetype,
+    );
 
-    return this.prisma.designSystem.create({
+    const created = await this.prisma.designSystem.create({
       data: {
         name: name || 'Design System (from photo)',
         businessId,
@@ -151,8 +170,16 @@ export class DesignSystemService {
         brandElements: designTokens.brandElements as any,
         composition: designTokens.composition as any,
         scene: designTokens.scene as any,
+        referenceImages: [
+          {
+            url: s3Key,
+            description: name || 'Source photo',
+            addedAt: new Date().toISOString(),
+          },
+        ] satisfies TReferenceImage[],
       },
     });
+    return this.resolveReferenceUrls(created);
   }
 
   async update(id: string, agencyId: string, dto: UpdateDesignSystemDto) {
@@ -181,7 +208,7 @@ export class DesignSystemService {
     if (dto.scene !== undefined) data.scene = dto.scene;
 
     if (dto.isActive === true && ds.businessId) {
-      return this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
         await tx.designSystem.updateMany({
           where: {
             businessId: ds.businessId,
@@ -196,16 +223,18 @@ export class DesignSystemService {
           data: { ...data, isActive: true },
         });
       });
+      return this.resolveReferenceUrls(result);
     }
 
     if (dto.isActive === false) {
       data.isActive = false;
     }
 
-    return this.prisma.designSystem.update({
+    const result = await this.prisma.designSystem.update({
       where: { id },
       data,
     });
+    return this.resolveReferenceUrls(result);
   }
 
   async remove(id: string, agencyId: string) {
@@ -249,6 +278,68 @@ export class DesignSystemService {
         scene: preset.scene ?? {},
       },
     });
+  }
+
+  async addReferenceImage(
+    id: string,
+    file: Express.Multer.File,
+    agencyId: string,
+  ) {
+    const ds = await this.prisma.designSystem.findUnique({ where: { id } });
+    if (!ds) throw new NotFoundException('Design system not found');
+    if (ds.isPreset)
+      throw new ForbiddenException('Cannot edit a preset design system');
+    if (ds.businessId)
+      await this.verifyBusinessOwnership(ds.businessId, agencyId);
+
+    const existing = (ds.referenceImages as TReferenceImage[]) ?? [];
+    if (existing.length >= 10) {
+      throw new BadRequestException('Maximum 10 reference images allowed');
+    }
+
+    const ext = file.originalname?.split('.').pop() || 'jpg';
+    const s3Key = `design-system-sources/${ds.businessId}/${randomUUID()}.${ext}`;
+    await this.s3Service.upload(s3Key, file.buffer, file.mimetype);
+
+    const description = await this.aiService.describeGalleryPhoto(
+      file.buffer,
+      file.mimetype,
+      'en',
+    );
+
+    const newEntry: TReferenceImage = {
+      url: s3Key,
+      description,
+      addedAt: new Date().toISOString(),
+    };
+
+    const updated = await this.prisma.designSystem.update({
+      where: { id },
+      data: { referenceImages: [...existing, newEntry] },
+    });
+    return this.resolveReferenceUrls(updated);
+  }
+
+  async removeReferenceImage(id: string, imageIndex: number, agencyId: string) {
+    const ds = await this.prisma.designSystem.findUnique({ where: { id } });
+    if (!ds) throw new NotFoundException('Design system not found');
+    if (ds.isPreset)
+      throw new ForbiddenException('Cannot edit a preset design system');
+    if (ds.businessId)
+      await this.verifyBusinessOwnership(ds.businessId, agencyId);
+
+    const existing = (ds.referenceImages as TReferenceImage[]) ?? [];
+    if (imageIndex < 0 || imageIndex >= existing.length) {
+      throw new BadRequestException('Invalid image index');
+    }
+
+    const filtered = existing.filter((_, i) => i !== imageIndex);
+
+    const result = await this.prisma.designSystem.update({
+      where: { id },
+      data: { referenceImages: filtered },
+    });
+    return this.resolveReferenceUrls(result);
   }
 
   private async verifyBusinessOwnership(businessId: string, agencyId: string) {

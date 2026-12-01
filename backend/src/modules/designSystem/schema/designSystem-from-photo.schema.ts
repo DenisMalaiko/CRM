@@ -16,6 +16,13 @@ const DEFAULT_COLORS = {
   ring: '#1A1A1A',
 };
 
+const DEFAULT_TYPO_TEXT_EXTRAS = {
+  opacity: 1,
+  stroke: { width: '0px', color: 'transparent' },
+  textDecoration: 'none',
+  textBackground: { color: 'transparent', padding: '0px', borderRadius: '0px' },
+};
+
 const DEFAULT_TYPOGRAPHY_HEADLINE = {
   fontFamily: 'Inter',
   fontClassification: 'sans-serif',
@@ -24,6 +31,7 @@ const DEFAULT_TYPOGRAPHY_HEADLINE = {
   letterSpacing: '0.02em',
   lineHeight: 1.1,
   sizePercent: 12,
+  ...DEFAULT_TYPO_TEXT_EXTRAS,
 };
 
 const DEFAULT_TYPOGRAPHY_SUBHEADLINE = {
@@ -34,6 +42,7 @@ const DEFAULT_TYPOGRAPHY_SUBHEADLINE = {
   letterSpacing: '0em',
   lineHeight: 1.3,
   sizePercent: 7,
+  ...DEFAULT_TYPO_TEXT_EXTRAS,
 };
 
 const DEFAULT_TYPOGRAPHY_BODY = {
@@ -44,6 +53,7 @@ const DEFAULT_TYPOGRAPHY_BODY = {
   letterSpacing: '0em',
   lineHeight: 1.5,
   sizePercent: 5,
+  ...DEFAULT_TYPO_TEXT_EXTRAS,
 };
 
 const DEFAULT_TYPOGRAPHY_CTA = {
@@ -54,6 +64,7 @@ const DEFAULT_TYPOGRAPHY_CTA = {
   letterSpacing: '0.05em',
   lineHeight: 1.2,
   sizePercent: 5,
+  ...DEFAULT_TYPO_TEXT_EXTRAS,
 };
 
 const DEFAULT_BORDER = { style: 'solid', width: '1px', color: '#E5E5E5' };
@@ -123,6 +134,24 @@ const GradientSchema = z.object({
   stops: z.array(GradientStopSchema).default([]),
 });
 
+const TextStrokeSchema = z.object({
+  width: z.string().optional().default('0px'),
+  color: z.string().optional().default('transparent'),
+});
+
+const TextBackgroundSchema = z.object({
+  color: z.string().optional().default('transparent'),
+  padding: z.string().optional().default('0px'),
+  borderRadius: z.string().optional().default('0px'),
+});
+
+const DEFAULT_TEXT_STROKE = { width: '0px', color: 'transparent' };
+const DEFAULT_TEXT_BACKGROUND = {
+  color: 'transparent',
+  padding: '0px',
+  borderRadius: '0px',
+};
+
 const TypographyLevelSchema = z.object({
   fontFamily: z.string().optional().default('Inter'),
   fontClassification: z.string().optional().default('sans-serif'),
@@ -131,6 +160,12 @@ const TypographyLevelSchema = z.object({
   letterSpacing: z.string().optional().default('0em'),
   lineHeight: z.number().optional().default(1.3),
   sizePercent: z.number().optional().default(5),
+  opacity: z.number().optional().default(1),
+  stroke: TextStrokeSchema.optional().default(DEFAULT_TEXT_STROKE),
+  textDecoration: z.string().optional().default('none'),
+  textBackground: TextBackgroundSchema.optional().default(
+    DEFAULT_TEXT_BACKGROUND,
+  ),
 });
 
 const TypographySchema = z.object({

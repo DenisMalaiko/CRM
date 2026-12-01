@@ -14,7 +14,7 @@ type Props = {
 
 function DesignSystemCard({ designSystem, isSelected, onClick, onDuplicate, onSetActive, onDelete }: Props) {
   const { t } = useTranslation();
-  const { colors, name, isPreset, typography } = designSystem;
+  const { colors, name, isPreset, typography, referenceImages } = designSystem;
 
   const colorSwatches = [
     colors.primary,
@@ -72,6 +72,22 @@ function DesignSystemCard({ designSystem, isSelected, onClick, onDuplicate, onSe
           {typography?.headline?.fontFamily || "Sans-serif"} · {typography?.headline?.weight || 700}
         </div>
       </div>
+
+      {/* Reference image thumbnails */}
+      {referenceImages?.length > 0 && (
+        <div className="flex gap-1 mb-2 overflow-hidden">
+          {referenceImages.slice(0, 4).map((img, i) => (
+            <div key={i} className="w-10 h-10 rounded overflow-hidden flex-shrink-0 border border-slate-200">
+              <img src={img.url} alt={img.description} className="w-full h-full object-cover" />
+            </div>
+          ))}
+          {referenceImages.length > 4 && (
+            <div className="w-10 h-10 rounded bg-slate-100 flex items-center justify-center flex-shrink-0 border border-slate-200">
+              <span className="text-[10px] text-slate-500 font-medium">+{referenceImages.length - 4}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Name & meta */}
       <div className="flex items-center justify-between">

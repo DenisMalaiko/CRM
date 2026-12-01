@@ -1,3 +1,17 @@
+interface TypographyLevelForPrompt {
+  fontFamily: string;
+  fontClassification?: string;
+  weight: number;
+  case: string;
+  letterSpacing: string;
+  lineHeight: number;
+  sizePercent: number;
+  opacity?: number;
+  stroke?: { width: string; color: string };
+  textDecoration?: string;
+  textBackground?: { color: string; padding: string; borderRadius: string };
+}
+
 export interface DesignSystemForPrompt {
   colors: Record<string, string>;
   gradients: Record<string, unknown>[];
@@ -50,9 +64,12 @@ const TYPOGRAPHY_ROLE_MAP: Record<string, string> = {
 };
 
 function buildDesignSystemBlock(ds: DesignSystemForPrompt): string {
-  const typo = ds.typography as Record<string, any>;
-  const comp = ds.composition as Record<string, any>;
-  const brand = ds.brandElements as Record<string, any>;
+  const typo = ds.typography as Record<string, TypographyLevelForPrompt>;
+  const comp = ds.composition as Record<string, string | number>;
+  const brand = ds.brandElements as {
+    decorativeMotifs?: string[];
+    graphicElements?: unknown[];
+  };
   const colors = ds.colors;
 
   const colorLines = Object.entries(colors)
@@ -62,17 +79,19 @@ function buildDesignSystemBlock(ds: DesignSystemForPrompt): string {
   const gradientLines =
     ds.gradients.length > 0
       ? ds.gradients
-          .map((g: any) => {
-            const stops = (g.stops ?? [])
-              .map((s: any) => `${s.color} ${s.position}%`)
+          .map((g: Record<string, unknown>) => {
+            const stops = (
+              (g.stops as { color: string; position: number }[]) ?? []
+            )
+              .map((s) => `${s.color} ${s.position}%`)
               .join(', ');
-            return `  linear-gradient(${g.angle ?? 0}deg, ${stops})`;
+            return `  linear-gradient(${(g.angle as number) ?? 0}deg, ${stops})`;
           })
           .join('\n')
       : '  none';
 
   const typoLines = Object.entries(typo)
-    .map(([role, t]: [string, any]) => {
+    .map(([role, t]) => {
       const colorMapping = COLOR_TOKEN_MAP[role];
       let colorRule: string;
       if (colorMapping && 'word1' in colorMapping) {
@@ -83,6 +102,24 @@ function buildDesignSystemBlock(ds: DesignSystemForPrompt): string {
         colorRule = `color: inherit;`;
       }
 
+      const extraRules: string[] = [];
+      if (t.opacity !== undefined && t.opacity < 1) {
+        extraRules.push(`    opacity: ${t.opacity};`);
+      }
+      if (t.stroke?.width && t.stroke.width !== '0px') {
+        extraRules.push(
+          `    -webkit-text-stroke: ${t.stroke.width} ${t.stroke.color};`,
+        );
+      }
+      if (t.textDecoration && t.textDecoration !== 'none') {
+        extraRules.push(`    text-decoration: ${t.textDecoration};`);
+      }
+      if (t.textBackground?.color && t.textBackground.color !== 'transparent') {
+        extraRules.push(
+          `    background: ${t.textBackground.color}; padding: ${t.textBackground.padding}; border-radius: ${t.textBackground.borderRadius};`,
+        );
+      }
+
       return `  .${role} {
     font-family: "${t.fontFamily}", ${t.fontClassification ?? 'sans-serif'};
     font-weight: ${t.weight};
@@ -91,7 +128,7 @@ function buildDesignSystemBlock(ds: DesignSystemForPrompt): string {
     line-height: ${t.lineHeight};
     font-size: ${t.sizePercent}% of image height;
     ${colorRule}
-  }`;
+${extraRules.length > 0 ? extraRules.join('\n') + '\n' : ''}  }`;
     })
     .join('\n');
 
@@ -142,7 +179,10 @@ function buildTextBlock(
 ): string {
   if (overlayTexts.length === 0) return '';
 
-  const typo = (ds?.typography ?? {}) as Record<string, any>;
+  const typo = (ds?.typography ?? {}) as Record<
+    string,
+    TypographyLevelForPrompt
+  >;
   const colors = ds?.colors ?? {};
 
   const textItems = overlayTexts
@@ -162,6 +202,26 @@ function buildTextBlock(
         lines.push(`    letter-spacing: ${style.letterSpacing}`);
         lines.push(`    line-height: ${style.lineHeight}`);
         lines.push(`    size: ${style.sizePercent}% of image height`);
+
+        if (style.opacity !== undefined && style.opacity < 1) {
+          lines.push(`    opacity: ${style.opacity} (semi-transparent text)`);
+        }
+        if (style.stroke?.width && style.stroke.width !== '0px') {
+          lines.push(
+            `    text-stroke: ${style.stroke.width} ${style.stroke.color} (outlined/contour letters — text fill may be transparent, only the outline is visible)`,
+          );
+        }
+        if (style.textDecoration && style.textDecoration !== 'none') {
+          lines.push(`    text-decoration: ${style.textDecoration}`);
+        }
+        if (
+          style.textBackground?.color &&
+          style.textBackground.color !== 'transparent'
+        ) {
+          lines.push(
+            `    text-background: ${style.textBackground.color} with padding ${style.textBackground.padding} and border-radius ${style.textBackground.borderRadius} (colored badge/pill behind this text)`,
+          );
+        }
       }
 
       if (colorMap && 'word1' in colorMap) {
@@ -207,7 +267,10 @@ TEXT RENDERING RULES:
 - CTA: render as a ROUNDED BUTTON with the specified background color, text color, border-radius, padding, and shadow
 - Text MUST be clearly readable — if the photo background is busy, add a semi-transparent panel (60-80% opacity using ${colors.muted ?? colors.background ?? '#F5F5F5'}) behind the text area
 - If gradients exist in the design system, use them as the text background panel instead of solid color
-- Maintain proper text hierarchy: heading > subheading > cta in visual weight and size`;
+- Maintain proper text hierarchy: heading > subheading > cta in visual weight and size
+- OUTLINED TEXT: if text-stroke is specified, render letters with only the outline visible — the fill can be transparent or match the stroke color depending on opacity
+- TEXT BACKGROUND: if text-background is specified, render a colored badge/pill/highlight shape BEHIND the text with the given padding and border-radius
+- TEXT DECORATION: if underline is specified, draw a visible line under the text using the text color`;
 }
 
 function buildPhotoRule(hasPhoto: boolean): string {

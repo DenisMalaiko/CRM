@@ -73,6 +73,7 @@ function makeDraft(overrides: Partial<TDesignSystem> = {}): TDesignSystem {
       colorTemperatureK: 5500,
       environment: 'studio',
     },
+    referenceImages: [],
     createdAt: '2024-01-01T00:00:00.000Z',
     updatedAt: '2024-01-01T00:00:00.000Z',
     ...overrides,

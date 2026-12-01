@@ -982,6 +982,7 @@ model DesignSystem {
   brandElements      Json @default("{}")
   composition        Json @default("{}")
   scene              Json @default("{}")
+  referenceImages    Json @default("[]")
 
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

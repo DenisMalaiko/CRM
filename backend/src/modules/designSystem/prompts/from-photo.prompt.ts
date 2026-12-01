@@ -62,6 +62,10 @@ For each level provide:
 - letterSpacing: CSS value like "0.02em", "0.05em", or "0em"
 - lineHeight: number like 1.1 (tight) or 1.5 (relaxed)
 - sizePercent: relative size (headline ~12, subheadline ~7, body ~5, cta ~5)
+- opacity: 0-1 (1 = fully opaque, use <1 if text appears semi-transparent or ghosted)
+- stroke: { width: CSS value, color: hex } — text outline/contour. Use "0px" if no visible stroke. Common in bold headlines with transparent fill (e.g. { width: "2px", color: "#FFFFFF" })
+- textDecoration: "none", "underline", or "line-through" — if text has visible underline or strikethrough
+- textBackground: { color: hex or "transparent", padding: CSS value, borderRadius: CSS value } — if text sits on a colored badge/highlight/pill behind it. Use "transparent" if no background
 
 ## RADIUS
 

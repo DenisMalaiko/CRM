@@ -474,6 +474,14 @@
     "shape": "Форма",
     "shadowBlur": "Розмиття тіні",
     "shadowColor": "Колір тіні",
-    "bullet": "Маркер"
+    "bullet": "Маркер",
+    "references": "Фото",
+    "referencePhotos": "Референс фото",
+    "referencePhotosHint": "Фото, які впливають на стиль AI генерації зображень",
+    "addPhoto": "Додати фото",
+    "uploading": "Завантаження...",
+    "maxPhotosReached": "Максимум 10 фото досягнуто",
+    "referenceImageAdded": "Референс фото додано",
+    "referenceImageRemoved": "Референс фото видалено"
   }
 }
