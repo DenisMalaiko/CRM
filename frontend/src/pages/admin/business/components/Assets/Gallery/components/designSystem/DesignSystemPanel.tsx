@@ -93,7 +93,7 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
     onDraftChange({ ...draft, colors: { ...draft.colors, [key]: value } });
   };
 
-  const updateTypography = (level: string, key: string, value: string | number) => {
+  const updateTypography = (level: string, key: string, value: string | number | Record<string, string>) => {
     onDraftChange({
       ...draft,
       typography: { ...draft.typography, [level]: { ...(draft.typography as any)[level], [key]: value } },
@@ -117,6 +117,19 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
         <SectionLabel>{t('DesignSystem.spacing')}</SectionLabel>
         <TextInput label={t('DesignSystem.letterSpacing')} value={typo.letterSpacing} onChange={(v) => updateTypography(level, "letterSpacing", v)} />
         <TextInput label={t('DesignSystem.lineHeight')} value={typo.lineHeight} onChange={(v) => updateTypography(level, "lineHeight", Number(v) || 0)} />
+
+        <SectionLabel>{t('DesignSystem.effects')}</SectionLabel>
+        <TextInput label={t('DesignSystem.opacity')} value={typo.opacity ?? 1} onChange={(v) => updateTypography(level, "opacity", parseFloat(v) || 0)} />
+        <SelectInput label={t('DesignSystem.textDecoration')} value={typo.textDecoration || "none"} options={["none", "underline", "line-through"]} onChange={(v) => updateTypography(level, "textDecoration", v)} />
+
+        <SectionLabel>{t('DesignSystem.stroke')}</SectionLabel>
+        <TextInput label={t('DesignSystem.strokeWidth')} value={typo.stroke?.width || "0px"} onChange={(v) => updateTypography(level, "stroke", { ...typo.stroke, width: v, color: typo.stroke?.color || "#000000" })} />
+        <ColorInput label={t('DesignSystem.strokeColor')} value={typo.stroke?.color || "#000000"} onChange={(v) => updateTypography(level, "stroke", { ...typo.stroke, width: typo.stroke?.width || "0px", color: v })} />
+
+        <SectionLabel>{t('DesignSystem.textBg')}</SectionLabel>
+        <ColorInput label={t('DesignSystem.textBgColor')} value={typo.textBackground?.color || "transparent"} onChange={(v) => updateTypography(level, "textBackground", { ...typo.textBackground, color: v, padding: typo.textBackground?.padding || "0px", borderRadius: typo.textBackground?.borderRadius || "0px" })} />
+        <TextInput label={t('DesignSystem.textBgPadding')} value={typo.textBackground?.padding || "0px"} onChange={(v) => updateTypography(level, "textBackground", { ...typo.textBackground, color: typo.textBackground?.color || "transparent", padding: v, borderRadius: typo.textBackground?.borderRadius || "0px" })} />
+        <TextInput label={t('DesignSystem.textBgRadius')} value={typo.textBackground?.borderRadius || "0px"} onChange={(v) => updateTypography(level, "textBackground", { ...typo.textBackground, color: typo.textBackground?.color || "transparent", padding: typo.textBackground?.padding || "0px", borderRadius: v })} />
       </>
     );
   };

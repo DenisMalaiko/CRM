@@ -82,6 +82,10 @@ export class AiService {
     return this.aiBase.getModel(AiModel.Creative);
   }
 
+  private get preciseModel() {
+    return this.aiBase.getModel(AiModel.Precise);
+  }
+
   private get fastModel() {
     return this.aiBase.getModel(AiModel.Fast);
   }
@@ -612,7 +616,7 @@ export class AiService {
     });
 
     try {
-      const response = await this.creativeModel.invoke([message]);
+      const response = await this.preciseModel.invoke([message]);
       const rawText = this.extractTextContent(response.content);
       return DesignSystemFromPhotoSchema.parse(this.safeParseJson(rawText));
     } catch (e) {
@@ -623,7 +627,11 @@ export class AiService {
     }
   }
 
-  async describeGalleryPhoto(buffer: Buffer, mimeType: string, language: string): Promise<string> {
+  async describeGalleryPhoto(
+    buffer: Buffer,
+    mimeType: string,
+    language: string,
+  ): Promise<string> {
     const base64 = buffer.toString('base64');
     const dataUrl = `data:${mimeType};base64,${base64}`;
 
