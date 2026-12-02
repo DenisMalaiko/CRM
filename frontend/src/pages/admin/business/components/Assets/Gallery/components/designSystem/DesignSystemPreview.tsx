@@ -1,5 +1,5 @@
 import React from "react";
-import { TDesignSystem } from "../../../../../../../../models/DesignSystem";
+import { TDesignSystem, TTypographyLevel } from "../../../../../../../../models/DesignSystem";
 
 interface Props {
   designSystem: TDesignSystem;
@@ -37,6 +37,49 @@ function ElementWrapper({
 
 // sizePercent → actual px for the canvas (500px tall)
 const sz = (pct: number | undefined, fallback: number) => `${(pct || fallback) * 3.2}px`;
+
+/** Convert hex color + opacity (0-1) → rgba string. Keeps backgrounds opaque. */
+const applyOpacity = (hex: string, opacity: number | undefined): string => {
+  if (opacity === undefined || opacity >= 1) return hex;
+  const r = parseInt(hex.slice(1, 3), 16) || 0;
+  const g = parseInt(hex.slice(3, 5), 16) || 0;
+  const b = parseInt(hex.slice(5, 7), 16) || 0;
+  return `rgba(${r},${g},${b},${opacity})`;
+};
+
+/** Build extra CSS from advanced typography fields (stroke, textDecoration).
+ *  Note: opacity is NOT applied here — use applyOpacity() on individual colors instead,
+ *  so that backgrounds remain fully opaque. */
+const advancedStyles = (level: TTypographyLevel | undefined): React.CSSProperties => {
+  if (!level) return {};
+  const styles: React.CSSProperties = {};
+  const hasStroke = level.stroke?.width && level.stroke.width !== "0px";
+
+  if (hasStroke) {
+    (styles as Record<string, unknown>).WebkitTextStroke = `${level.stroke!.width} ${level.stroke!.color || "#000"}`;
+    // Outlined text: stroke defines the visible contour, fill is always transparent
+    styles.color = "transparent";
+  }
+
+  if (level.textDecoration && level.textDecoration !== "none") {
+    styles.textDecoration = level.textDecoration;
+  }
+
+  return styles;
+};
+
+/** If textBackground is active, return wrapper span styles */
+const textBgStyles = (level: TTypographyLevel | undefined): React.CSSProperties | null => {
+  if (!level?.textBackground) return null;
+  const { color, padding, borderRadius } = level.textBackground;
+  if (!color || color === "transparent") return null;
+  return {
+    background: color,
+    padding: padding || "0px",
+    borderRadius: borderRadius || "0px",
+    display: "inline",
+  };
+};
 
 function DesignSystemPreview({ designSystem, activeElement, onSelectElement }: Props) {
   const { colors, typography, radius, shadow, spacing } = designSystem;
@@ -81,9 +124,10 @@ function DesignSystemPreview({ designSystem, activeElement, onSelectElement }: P
               lineHeight: headline?.lineHeight || 1.1,
               fontSize: sz(headline?.sizePercent, 10),
               margin: 0,
+              ...advancedStyles(headline),
             }}>
-              <span style={{ color: colors.primary }}>Summer </span>
-              <span style={{ color: colors.foreground }}>Collection</span>
+              <span style={{ color: advancedStyles(headline).color || applyOpacity(colors.primary, headline?.opacity), ...(textBgStyles(headline) || {}) }}>Summer </span>
+              <span style={{ color: advancedStyles(headline).color || applyOpacity(colors.foreground, headline?.opacity), ...(textBgStyles(headline) || {}) }}>Collection</span>
             </h1>
           </ElementWrapper>
 
@@ -98,9 +142,10 @@ function DesignSystemPreview({ designSystem, activeElement, onSelectElement }: P
                 lineHeight: subheadline?.lineHeight || 1.3,
                 fontSize: sz(subheadline?.sizePercent, 5),
                 margin: 0,
+                ...advancedStyles(subheadline),
               }}>
-                <span style={{ color: colors.accentForeground }}>New Arrivals </span>
-                <span style={{ color: colors.mutedForeground }}>This Season</span>
+                <span style={{ color: advancedStyles(subheadline).color || applyOpacity(colors.accentForeground, subheadline?.opacity), ...(textBgStyles(subheadline) || {}) }}>New Arrivals </span>
+                <span style={{ color: advancedStyles(subheadline).color || applyOpacity(colors.mutedForeground, subheadline?.opacity), ...(textBgStyles(subheadline) || {}) }}>This Season</span>
               </h2>
             </ElementWrapper>
           </div>
@@ -109,16 +154,22 @@ function DesignSystemPreview({ designSystem, activeElement, onSelectElement }: P
           <div className="mt-5">
             <ElementWrapper id="description" isActive={activeElement === "description"} onClick={() => onSelectElement("description")}>
               <p style={{
-                color: colors.secondary,
+                color: advancedStyles(body).color || applyOpacity(colors.secondary, body?.opacity),
                 fontFamily: body?.fontFamily || "sans-serif",
                 fontWeight: body?.weight || 400,
                 lineHeight: body?.lineHeight || 1.6,
                 letterSpacing: body?.letterSpacing || "0em",
                 fontSize: sz(body?.sizePercent, 3.5),
                 margin: 0,
-                opacity: 0.85,
+                ...advancedStyles(body),
               }}>
-                Discover our latest pieces crafted with premium materials. Each item is designed for comfort and style that lasts beyond the season.
+                {textBgStyles(body) ? (
+                  <span style={textBgStyles(body)!}>
+                    Discover our latest pieces crafted with premium materials. Each item is designed for comfort and style that lasts beyond the season.
+                  </span>
+                ) : (
+                  "Discover our latest pieces crafted with premium materials. Each item is designed for comfort and style that lasts beyond the season."
+                )}
               </p>
             </ElementWrapper>
           </div>
@@ -162,7 +213,7 @@ function DesignSystemPreview({ designSystem, activeElement, onSelectElement }: P
             <button style={{
               width: "100%",
               backgroundColor: colors.border,
-              color: colors.primaryForeground,
+              color: advancedStyles(cta).color || applyOpacity(colors.primaryForeground, cta?.opacity),
               fontFamily: cta?.fontFamily || "sans-serif",
               fontWeight: cta?.weight || 600,
               textTransform: (cta?.case === "uppercase" ? "uppercase" : "none") as any,
@@ -174,8 +225,13 @@ function DesignSystemPreview({ designSystem, activeElement, onSelectElement }: P
               border: "none",
               cursor: "pointer",
               boxShadow: shadowStyle,
+              ...advancedStyles(cta),
             }}>
-              Shop Now
+              {textBgStyles(cta) ? (
+                <span style={textBgStyles(cta)!}>Shop Now</span>
+              ) : (
+                "Shop Now"
+              )}
             </button>
           </ElementWrapper>
         </div>

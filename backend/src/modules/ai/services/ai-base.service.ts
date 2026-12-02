@@ -9,6 +9,7 @@ export enum AiModel {
   Fast = 'fast',
   Smart = 'smart',
   Creative = 'creative',
+  Precise = 'precise',
 }
 
 interface ModelConfig {
@@ -32,6 +33,11 @@ const MODEL_CONFIG: Record<AiModel, ModelConfig> = {
     provider: 'openai',
     model: 'gpt-4o',
     temperature: 0.7,
+  },
+  [AiModel.Precise]: {
+    provider: 'openai',
+    model: 'gpt-4o',
+    temperature: 0,
   },
 };
 

@@ -482,6 +482,16 @@
     "uploading": "Uploading...",
     "maxPhotosReached": "Maximum 10 photos reached",
     "referenceImageAdded": "Reference photo added",
-    "referenceImageRemoved": "Reference photo removed"
+    "referenceImageRemoved": "Reference photo removed",
+    "effects": "Effects",
+    "opacity": "Opacity",
+    "stroke": "Stroke",
+    "strokeWidth": "Stroke width",
+    "strokeColor": "Stroke color",
+    "textDecoration": "Decoration",
+    "textBg": "Text Background",
+    "textBgColor": "Background color",
+    "textBgPadding": "Padding",
+    "textBgRadius": "Border radius"
   }
 }

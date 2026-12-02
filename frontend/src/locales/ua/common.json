@@ -482,6 +482,16 @@
     "uploading": "Завантаження...",
     "maxPhotosReached": "Максимум 10 фото досягнуто",
     "referenceImageAdded": "Референс фото додано",
-    "referenceImageRemoved": "Референс фото видалено"
+    "referenceImageRemoved": "Референс фото видалено",
+    "effects": "Ефекти",
+    "opacity": "Прозорість",
+    "stroke": "Обведення",
+    "strokeWidth": "Товщина обведення",
+    "strokeColor": "Колір обведення",
+    "textDecoration": "Декорація",
+    "textBg": "Фон тексту",
+    "textBgColor": "Колір фону",
+    "textBgPadding": "Відступ",
+    "textBgRadius": "Радіус кутів"
   }
 }
