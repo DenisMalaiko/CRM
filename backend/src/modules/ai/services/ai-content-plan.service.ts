@@ -309,6 +309,7 @@ export class AiContentPlanService {
             overlayTexts,
             designSystem,
             hasPhoto,
+            hasReferenceImages: !!designSystem?.referenceImageUrls?.length,
             format: post.format,
             language,
             audienceContext,

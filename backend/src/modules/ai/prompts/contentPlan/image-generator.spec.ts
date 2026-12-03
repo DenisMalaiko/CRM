@@ -126,6 +126,7 @@ const baseParams = {
   designReference: 'Product on a clean white surface',
   overlayTexts: [],
   hasPhoto: false,
+  hasReferenceImages: false,
   format: 'POST',
   language: 'en',
 };
@@ -179,7 +180,7 @@ describe('buildFalImagePrompt — hasPhoto', () => {
     const result = buildFalImagePrompt({ ...baseParams, hasPhoto: true });
 
     expect(result).toContain('REFERENCE PHOTO MODE');
-    expect(result).toContain('PRESERVE THE ORIGINAL');
+    expect(result).toContain('FIGURE 1 AS THE EXACT BACKGROUND');
   });
 
   it('instructs not to alter or recolor the photo when hasPhoto is true', () => {

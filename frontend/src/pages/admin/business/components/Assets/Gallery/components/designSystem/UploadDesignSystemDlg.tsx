@@ -123,39 +123,38 @@ function UploadDesignSystemDlg({ open, onClose }: Props) {
             <span className="block text-sm text-left font-medium text-slate-700 mb-1">
               {t('DesignSystem.uploadPhoto')}
             </span>
-            {preview && file ? (
-              <div className="relative group">
+            {preview && file && (
+              <div className="relative group mb-3 inline-block">
                 <img
                   src={preview}
                   alt="Design system preview"
-                  className="h-48 w-full rounded-lg object-cover"
+                  className="h-56 rounded-lg object-cover"
                 />
                 <button
                   type="button"
                   onClick={handleRemovePhoto}
-                  className="absolute top-2 right-2 rounded-full bg-red-500 p-1 opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                  className="absolute top-1.5 right-1.5 rounded-full bg-red-500 p-1 opacity-0 group-hover:opacity-100 transition cursor-pointer"
                   aria-label="Remove photo"
                 >
-                  <X size={14} color="white" />
+                  <X size={12} color="white" />
                 </button>
               </div>
-            ) : (
-              <label className="flex flex-col items-center justify-center h-48 rounded-lg border-2 border-dashed border-slate-300 cursor-pointer hover:border-blue-400 hover:bg-blue-50/50 transition">
-                <Upload size={32} className="text-slate-400 mb-2" />
-                <span className="text-sm font-medium text-slate-500">
-                  {t('DesignSystem.uploadChoose')}
-                </span>
-                <span className="text-xs text-slate-400 mt-1">
-                  {t('DesignSystem.uploadHint')}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-              </label>
             )}
+            <label className="flex flex-col items-center justify-center h-28 rounded-lg border-2 border-dashed border-slate-300 cursor-pointer hover:border-blue-400 hover:bg-blue-50/50 transition">
+              <Upload size={24} className="text-slate-400 mb-1" />
+              <span className="text-sm font-medium text-slate-500">
+                {preview ? t('DesignSystem.uploadReplace') : t('DesignSystem.uploadChoose')}
+              </span>
+              <span className="text-xs text-slate-400 mt-0.5">
+                {t('DesignSystem.uploadHint')}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
             <p className="text-xs text-slate-400 mt-2">
               {t('DesignSystem.uploadAiHint')}
             </p>

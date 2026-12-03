@@ -32,6 +32,14 @@ If no gradients are visible, return an empty array.
 
 ## TYPOGRAPHY
 
+IMPORTANT: Only include typography levels for text elements that are ACTUALLY VISIBLE in the image.
+- If there is no headline text → set "headline": null
+- If there is no subheadline text → set "subheadline": null
+- If there is no body/description text → set "body": null
+- If there is no CTA button or call-to-action text → set "cta": null
+
+Do NOT invent or fabricate styles for elements that do not exist in the image. If you only see a headline and body text, return null for subheadline and cta.
+
 The design system uses TWO font families: one for headlines/CTA and one for body/subheadline text.
 Analyze the image to determine the visual style and pick the best matching fonts from the ALLOWED list below.
 
@@ -48,13 +56,13 @@ Font matching guide:
 - Readable/body serif → "Merriweather", "Lora", or "Libre Baskerville"
 - Modern serif → "Bitter"
 
-Typography is split into 4 levels. Typically headlines and CTA share one font, while subheadline and body share another:
+Typography levels (set to null if NOT visible in the image):
 - headline: the main headline font (usually bolder, can be display/serif)
 - subheadline: secondary heading font (usually the body font family)
 - body: paragraph/description font (usually a clean readable sans-serif)
 - cta: call-to-action button font (usually matches headline font)
 
-For each level provide:
+For each VISIBLE level provide:
 - fontFamily: MUST be from the allowed list above
 - fontClassification: "serif" or "sans-serif" (matching the chosen font)
 - weight: 100-900 (e.g. 400 for regular, 500 for medium, 600 for semibold, 700 for bold)

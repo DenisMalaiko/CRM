@@ -146,42 +146,37 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
 
   const renderReferenceImages = () => {
     const images: TReferenceImage[] = draft.referenceImages ?? [];
+    const image = images[0];
     return (
       <>
         <SectionLabel>{t('DesignSystem.referencePhotos')}</SectionLabel>
         <p className="text-[11px] text-slate-400 mb-2">{t('DesignSystem.referencePhotosHint')}</p>
 
-        <div className="space-y-2">
-          {images.map((img, index) => (
-            <div key={`${img.url}-${index}`} className="relative group rounded-lg overflow-hidden border border-slate-200">
-              <img
-                src={img.url}
-                alt={img.description}
-                className="w-full h-32 object-cover"
-              />
-              <div
-                className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors cursor-pointer flex items-center justify-center"
-                onClick={() => setPreviewUrl(img.url)}
-              >
-                <Expand size={20} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow" />
-              </div>
-              {!isPreset && onRemoveReferenceImage && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); onRemoveReferenceImage(index); }}
-                  disabled={referenceImageLoading}
-                  className="absolute top-1.5 right-1.5 p-1 rounded-full bg-red-500 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer z-10"
-                >
-                  <X size={12} />
-                </button>
-              )}
-              <p className="absolute bottom-0 left-0 right-0 px-2 py-1 bg-black/50 text-white text-[10px] truncate opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                {img.description}
-              </p>
+        {image ? (
+          <div className="relative group rounded-lg overflow-hidden border border-slate-200">
+            <img
+              src={image.url}
+              alt={image.description}
+              className="w-full object-contain rounded-lg cursor-pointer"
+              onClick={() => setPreviewUrl(image.url)}
+            />
+            <div
+              className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors cursor-pointer flex items-center justify-center"
+              onClick={() => setPreviewUrl(image.url)}
+            >
+              <Expand size={18} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow" />
             </div>
-          ))}
-        </div>
-
-        {!isPreset && onAddReferenceImage && images.length < 10 && (
+            {!isPreset && onRemoveReferenceImage && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onRemoveReferenceImage(0); }}
+                disabled={referenceImageLoading}
+                className="absolute top-1.5 right-1.5 p-1 rounded-full bg-red-500 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer z-10"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+        ) : !isPreset && onAddReferenceImage ? (
           <>
             <input
               ref={fileInputRef}
@@ -193,7 +188,7 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={referenceImageLoading}
-              className="mt-2 w-full flex items-center justify-center gap-1.5 py-2 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 text-xs hover:border-blue-400 hover:text-blue-600 transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 text-xs hover:border-blue-400 hover:text-blue-600 transition-colors cursor-pointer disabled:opacity-50"
             >
               {referenceImageLoading ? (
                 <><Loader2 size={14} className="animate-spin" /> {t('DesignSystem.uploading')}</>
@@ -202,11 +197,7 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
               )}
             </button>
           </>
-        )}
-
-        {images.length >= 10 && (
-          <p className="text-[10px] text-slate-400 mt-1">{t('DesignSystem.maxPhotosReached')}</p>
-        )}
+        ) : null}
       </>
     );
   };
@@ -314,7 +305,7 @@ function DesignSystemPanel({ draft, original, activeElement, onActiveElementChan
       {!isPreset && (
         <div className="px-3 py-2.5 border-t border-slate-200 flex items-center justify-between">
           {onDelete ? (
-            <button onClick={onDelete} className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700">
+            <button onClick={() => onDelete()} className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700">
               <Trash2 size={12} /> {t('DesignSystem.delete')}
             </button>
           ) : <div />}
