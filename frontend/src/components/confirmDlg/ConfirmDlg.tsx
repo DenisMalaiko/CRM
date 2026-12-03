@@ -33,7 +33,7 @@ export function useConfirmDialog() {
 
   return (
     state.isOpen && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50">
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50">
         <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl">
           <div className="border-b p-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-slate-800">

@@ -35,6 +35,7 @@ interface BuildFalImagePromptParams {
   overlayTexts: OverlayText[];
   designSystem?: DesignSystemForPrompt;
   hasPhoto: boolean;
+  hasReferenceImages: boolean;
   format: string;
   language: string;
   audienceContext?: string;
@@ -273,20 +274,29 @@ TEXT RENDERING RULES:
 - TEXT DECORATION: if underline is specified, draw a visible line under the text using the text color`;
 }
 
-function buildPhotoRule(hasPhoto: boolean): string {
+function buildPhotoRule(
+  hasPhoto: boolean,
+  hasReferenceImages: boolean,
+): string {
   if (hasPhoto) {
-    return `REFERENCE PHOTO MODE — PRESERVE THE ORIGINAL:
-The provided reference photo is the BASE of this image. Your ONLY job is to add a text overlay on top.
+    const figureNote = hasReferenceImages
+      ? `The FIRST image (Figure 1) is the background photograph. Any additional images (Figure 2, 3…) are brand style references only — do NOT blend them into the scene.`
+      : `The FIRST image (Figure 1) is the background photograph.`;
 
-MANDATORY PRESERVATION RULES:
-- Do NOT alter, recolor, crop, zoom, blur, or reframe the photograph
-- Do NOT add new objects, people, or elements to the scene
-- Do NOT change the lighting, color temperature, or saturation of the photo
-- Do NOT apply artistic filters or style transfer to the photo
-- Keep the original crop, camera angle, subject position, and background EXACTLY as-is
+    return `REFERENCE PHOTO MODE — USE FIGURE 1 AS THE EXACT BACKGROUND:
+${figureNote}
+
+YOUR TASK: reproduce Figure 1 as the full-bleed background at its ORIGINAL resolution, then composite text and minimal design elements on top.
+
+MANDATORY PRESERVATION RULES FOR FIGURE 1:
+- Output the photograph PIXEL-FOR-PIXEL — same colors, same crop, same lighting, same subjects
+- Do NOT alter, recolor, crop, zoom, blur, stylize, or reframe the photograph in any way
+- Do NOT add new objects, people, scenery, or elements that were not in the original photo
+- Do NOT apply artistic filters, style transfer, or color grading to the photo
+- The background of the final image must be IDENTICAL to Figure 1
 
 WHAT YOU MUST DO:
-- Add text overlay elements ON TOP of the unmodified photo
+- Composite text overlay elements ON TOP of the unmodified photograph
 - Add a semi-transparent background panel behind text if needed for readability
 - Add brand decorative elements (if specified) as subtle accents — NOT covering the photo
 - The final image should look like a professional social media post with text overlaid on a real photograph`;
@@ -294,6 +304,7 @@ WHAT YOU MUST DO:
 
   return `NO REFERENCE PHOTO — GENERATE BACKGROUND:
 No photo was provided. Generate an abstract branded background based on the design system colors and composition rules.
+${hasReferenceImages ? `Use the provided reference images as STYLE INSPIRATION for the background — match their visual aesthetic, mood, and color feel.` : ''}
 
 BACKGROUND GENERATION RULES:
 - Use the brand colors from the design system as the primary palette
@@ -337,6 +348,7 @@ export function buildFalImagePrompt(params: BuildFalImagePromptParams): string {
     overlayTexts,
     designSystem,
     hasPhoto,
+    hasReferenceImages,
     format,
     language,
     audienceContext,
@@ -349,7 +361,7 @@ export function buildFalImagePrompt(params: BuildFalImagePromptParams): string {
       ? `TARGET AUDIENCE — design for THESE people:\n${audienceContext}\n\nThe visual style, energy, and mood of the image must feel natural and appealing to this specific audience. Match the aesthetic to their age, lifestyle, and preferences.`
       : '',
 
-    buildPhotoRule(hasPhoto),
+    buildPhotoRule(hasPhoto, hasReferenceImages),
 
     buildFormatZones(format),
 

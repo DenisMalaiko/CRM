@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, Lock, CircleCheck, Trash2 } from "lucide-react";
+import { Copy, Lock, CircleCheck, Trash2, Image } from "lucide-react";
 import { TDesignSystem } from "../../../../../../../../models/DesignSystem";
 
 type Props = {
@@ -32,71 +32,69 @@ function DesignSystemCard({ designSystem, isSelected, onClick, onDuplicate, onSe
           : "border-slate-200 bg-white hover:border-slate-300"
       }`}
     >
-      {/* Color preview */}
-      <div
-        className="h-24 rounded-lg mb-3 flex items-center justify-center relative overflow-hidden"
-        style={{ backgroundColor: colors.background }}
-      >
-        {/* Diagonal accent stripe */}
-        <div
-          className="absolute inset-0 opacity-20"
-          style={{
-            background: `linear-gradient(135deg, ${colors.primary} 0%, transparent 50%, ${colors.secondary} 100%)`,
-          }}
-        />
-
-        {/* Active badge */}
-        {designSystem.isActive && (
-          <span className="absolute top-2 left-2 z-10 bg-green-500 text-white text-xs px-2 py-0.5 rounded-md font-medium">
-            {t('DesignSystem.active')}
-          </span>
+      {/* Top row: photo (left) + palette (right) */}
+      <div className="flex gap-3 mb-3">
+        {/* Reference photo */}
+        {referenceImages?.length > 0 ? (
+          <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 border border-slate-200">
+            <img src={referenceImages[0].url} alt={referenceImages[0].description} className="w-full h-full object-cover" />
+          </div>
+        ) : (
+          <div className="w-24 h-24 rounded-lg flex-shrink-0 bg-slate-100 flex items-center justify-center">
+            <Image size={32} className="text-slate-300" />
+          </div>
         )}
 
-        {/* Color dots */}
-        <div className="flex gap-2 z-10">
-          {colorSwatches.map((color, i) => (
-            <div
-              key={i}
-              className="w-8 h-8 rounded-full border-2 border-white shadow-sm"
-              style={{ backgroundColor: color }}
-              title={color}
-            />
-          ))}
-        </div>
-
-        {/* Sample text preview */}
+        {/* Color preview */}
         <div
-          className="absolute bottom-2 left-3 text-[10px] font-bold tracking-wide opacity-70"
-          style={{ color: colors.foreground }}
+          className="flex-1 h-24 rounded-lg flex flex-col items-center justify-center relative overflow-hidden"
+          style={{ backgroundColor: colors.background }}
         >
-          {typography?.headline?.fontFamily || "Sans-serif"} · {typography?.headline?.weight || 700}
+          {/* Diagonal accent stripe */}
+          <div
+            className="absolute inset-0 opacity-20"
+            style={{
+              background: `linear-gradient(135deg, ${colors.primary} 0%, transparent 50%, ${colors.secondary} 100%)`,
+            }}
+          />
+
+          {/* Active badge */}
+          {designSystem.isActive && (
+            <span className="absolute top-1.5 left-1.5 z-10 bg-green-500 text-white text-[10px] px-1.5 py-0.5 rounded-md font-medium">
+              {t('DesignSystem.active')}
+            </span>
+          )}
+
+          {/* Color dots */}
+          <div className="flex gap-1.5 z-10">
+            {colorSwatches.map((color, i) => (
+              <div
+                key={i}
+                className="w-6 h-6 rounded-full border-2 border-white shadow-sm"
+                style={{ backgroundColor: color }}
+                title={color}
+              />
+            ))}
+          </div>
+
+          {/* Sample text preview */}
+          <div
+            className="absolute bottom-1.5 left-2 text-[9px] font-bold tracking-wide opacity-70"
+            style={{ color: colors.foreground }}
+          >
+            {typography?.headline?.fontFamily || "Sans-serif"} · {typography?.headline?.weight || 700}
+          </div>
         </div>
       </div>
 
-      {/* Reference image thumbnails */}
-      {referenceImages?.length > 0 && (
-        <div className="flex gap-1 mb-2 overflow-hidden">
-          {referenceImages.slice(0, 4).map((img, i) => (
-            <div key={i} className="w-10 h-10 rounded overflow-hidden flex-shrink-0 border border-slate-200">
-              <img src={img.url} alt={img.description} className="w-full h-full object-cover" />
-            </div>
-          ))}
-          {referenceImages.length > 4 && (
-            <div className="w-10 h-10 rounded bg-slate-100 flex items-center justify-center flex-shrink-0 border border-slate-200">
-              <span className="text-[10px] text-slate-500 font-medium">+{referenceImages.length - 4}</span>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Name */}
+      <h3 className="text-sm text-left font-semibold text-slate-800">{name}</h3>
 
-      {/* Name & meta */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm text-left font-semibold text-slate-800">{name}</h3>
-          <p className="text-xs text-left text-slate-500 mt-0.5">
-            {designSystem.radius} radius · {typography?.headline?.fontFamily || "—"}
-          </p>
-        </div>
+      {/* Meta & actions */}
+      <div className="flex items-center justify-between mt-1">
+        <p className="text-xs text-left text-slate-500">
+          {designSystem.radius} radius · {typography?.headline?.fontFamily || "—"}
+        </p>
 
         <div className="flex items-center gap-1">
           {isPreset && (

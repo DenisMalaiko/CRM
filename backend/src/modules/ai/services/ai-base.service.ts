@@ -37,7 +37,7 @@ const MODEL_CONFIG: Record<AiModel, ModelConfig> = {
   [AiModel.Precise]: {
     provider: 'openai',
     model: 'gpt-4o',
-    temperature: 0,
+    temperature: 0.1,
   },
 };
 
