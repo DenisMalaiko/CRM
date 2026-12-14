@@ -983,6 +983,7 @@ model DesignSystem {
   composition        Json @default("{}")
   scene              Json @default("{}")
   referenceImages    Json @default("[]")
+  visualAnalysis     Json @default("{}")
 
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

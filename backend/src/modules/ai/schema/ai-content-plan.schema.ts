@@ -33,7 +33,14 @@ export const ContentPlanPostPhotoSchema = z.object({
 });
 
 export const OverlayTextSchema = z.object({
-  type: z.enum(['heading', 'subheading', 'cta']),
+  type: z.enum([
+    'heading',
+    'subheading',
+    'body',
+    'description',
+    'caption',
+    'cta',
+  ]),
   text: z.string(),
 });
 

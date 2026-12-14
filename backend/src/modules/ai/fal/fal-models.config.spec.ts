@@ -1,4 +1,8 @@
-import { FAL_MODEL_CHAIN, FAL_PREVIEW_MODEL } from './fal-models.config';
+import {
+  FAL_MODEL_CHAIN,
+  FAL_GENERATION_CHAIN,
+  FAL_PREVIEW_MODEL,
+} from './fal-models.config';
 import { FalGenerateInput } from './fal.types';
 
 const baseInput: FalGenerateInput = {
@@ -12,8 +16,8 @@ const baseInput: FalGenerateInput = {
 // FAL_MODEL_CHAIN structure
 // ─────────────────────────────────────────────
 describe('FAL_MODEL_CHAIN', () => {
-  it('contains exactly 5 models', () => {
-    expect(FAL_MODEL_CHAIN).toHaveLength(5);
+  it('contains exactly 4 models', () => {
+    expect(FAL_MODEL_CHAIN).toHaveLength(4);
   });
 
   it('every model has id, label, maxImages, maxReferenceImages, and adapt', () => {
@@ -31,8 +35,8 @@ describe('FAL_MODEL_CHAIN', () => {
 // FAL_PREVIEW_MODEL
 // ─────────────────────────────────────────────
 describe('FAL_PREVIEW_MODEL', () => {
-  it('is the model at index 3 (Flare)', () => {
-    expect(FAL_PREVIEW_MODEL).toBe(FAL_MODEL_CHAIN[3]);
+  it('is the model at index 2 (Flare)', () => {
+    expect(FAL_PREVIEW_MODEL).toBe(FAL_MODEL_CHAIN[2]);
   });
 
   it('has label "Flare"', () => {
@@ -101,37 +105,10 @@ describe('adaptOpenAI (Sunburst)', () => {
 });
 
 // ─────────────────────────────────────────────
-// adaptSeedream adapter (Seedream v5.5 — index 1)
-// ─────────────────────────────────────────────
-describe('adaptSeedream (Seedream v5.5)', () => {
-  const model = FAL_MODEL_CHAIN[1];
-
-  it('output has prompt, image_urls, and image_size', () => {
-    const result = model.adapt(baseInput, 2);
-
-    expect(result).toHaveProperty('prompt');
-    expect(result).toHaveProperty('image_urls');
-    expect(result).toHaveProperty('image_size');
-  });
-
-  it('image_size is always "auto_2K"', () => {
-    const result = model.adapt({ ...baseInput, aspectRatio: '16:9' }, 2);
-
-    expect(result.image_size).toBe('auto_2K');
-  });
-
-  it('caps num_images at 6', () => {
-    const result = model.adapt(baseInput, 10);
-
-    expect(result.num_images).toBe(6);
-  });
-});
-
-// ─────────────────────────────────────────────
-// adaptNanoBanana adapter (Nano Banana 2.1 — index 2)
+// adaptNanoBanana adapter (Nano Banana 2.1 — index 1)
 // ─────────────────────────────────────────────
 describe('adaptNanoBanana (Nano Banana 2.1)', () => {
-  const model = FAL_MODEL_CHAIN[2];
+  const model = FAL_MODEL_CHAIN[1];
 
   it('output has prompt, aspect_ratio, resolution, and reasoning_effort', () => {
     const result = model.adapt(baseInput, 1);
@@ -205,10 +182,10 @@ describe('adaptNanoBanana (Nano Banana 2.1)', () => {
 });
 
 // ─────────────────────────────────────────────
-// adaptSeedreamLite adapter (Seedream v5 Lite — index 4)
+// adaptSeedreamLite adapter (Seedream v5 Lite — index 3)
 // ─────────────────────────────────────────────
 describe('adaptSeedreamLite (Seedream v5 Lite)', () => {
-  const model = FAL_MODEL_CHAIN[4];
+  const model = FAL_MODEL_CHAIN[3];
 
   it('output has prompt, image_urls, and image_size', () => {
     const result = model.adapt(baseInput, 2);
@@ -236,7 +213,7 @@ describe('adaptSeedreamLite (Seedream v5 Lite)', () => {
 // ─────────────────────────────────────────────
 describe('buildImageUrls ordering and truncation', () => {
   const openAIModel = FAL_MODEL_CHAIN[0]; // max 16 reference images
-  const nanoBananaModel = FAL_MODEL_CHAIN[2]; // max 4 reference images
+  const nanoBananaModel = FAL_MODEL_CHAIN[1]; // max 4 reference images
 
   it('photoUrl appears first in image_urls, then referenceUrls', () => {
     const input: FalGenerateInput = {
@@ -304,5 +281,166 @@ describe('buildImageUrls ordering and truncation', () => {
     const urls = result.image_urls as string[];
 
     expect(urls).toEqual([]);
+  });
+});
+
+// ─────────────────────────────────────────────
+// FAL_GENERATION_CHAIN structure
+// ─────────────────────────────────────────────
+describe('FAL_GENERATION_CHAIN', () => {
+  it('contains the same number of models as FAL_MODEL_CHAIN', () => {
+    expect(FAL_GENERATION_CHAIN).toHaveLength(FAL_MODEL_CHAIN.length);
+  });
+
+  it('every model has id, label, maxImages, maxReferenceImages, and adapt', () => {
+    for (const model of FAL_GENERATION_CHAIN) {
+      expect(typeof model.id).toBe('string');
+      expect(typeof model.label).toBe('string');
+      expect(typeof model.maxImages).toBe('number');
+      expect(typeof model.maxReferenceImages).toBe('number');
+      expect(typeof model.adapt).toBe('function');
+    }
+  });
+
+  it('every model has maxImages and maxReferenceImages set to 0', () => {
+    for (const model of FAL_GENERATION_CHAIN) {
+      expect(model.maxImages).toBe(0);
+      expect(model.maxReferenceImages).toBe(0);
+    }
+  });
+
+  it('model ids do not contain "/edit"', () => {
+    for (const model of FAL_GENERATION_CHAIN) {
+      expect(model.id).not.toContain('/edit');
+    }
+  });
+
+  it('FAL_MODEL_CHAIN model ids all contain "/edit"', () => {
+    for (const model of FAL_MODEL_CHAIN) {
+      expect(model.id).toContain('/edit');
+    }
+  });
+});
+
+// ─────────────────────────────────────────────
+// Generation adapt functions — no image_urls
+// ─────────────────────────────────────────────
+describe('generation adapt functions omit image_urls', () => {
+  const inputWithImages: FalGenerateInput = {
+    prompt: 'A product on a white background',
+    photoUrl: 'https://example.com/photo.jpg',
+    referenceUrls: ['https://example.com/ref1.jpg'],
+    aspectRatio: '4:5',
+  };
+
+  it('adaptOpenAIGenerate (Sunburst — index 0) does not include image_urls', () => {
+    const result = FAL_GENERATION_CHAIN[0].adapt(inputWithImages, 1);
+    expect(result).not.toHaveProperty('image_urls');
+  });
+
+  it('adaptNanoBananaGenerate (Nano Banana — index 1) does not include image_urls', () => {
+    const result = FAL_GENERATION_CHAIN[1].adapt(inputWithImages, 1);
+    expect(result).not.toHaveProperty('image_urls');
+  });
+
+  it('adaptOpenAIGenerate (Flare — index 2) does not include image_urls', () => {
+    const result = FAL_GENERATION_CHAIN[2].adapt(inputWithImages, 1);
+    expect(result).not.toHaveProperty('image_urls');
+  });
+
+  it('adaptSeedreamLiteGenerate (Seedream v5 Lite — index 3) does not include image_urls', () => {
+    const result = FAL_GENERATION_CHAIN[3].adapt(inputWithImages, 1);
+    expect(result).not.toHaveProperty('image_urls');
+  });
+});
+
+// ─────────────────────────────────────────────
+// adaptOpenAIGenerate adapter (Sunburst generation — index 0)
+// ─────────────────────────────────────────────
+describe('adaptOpenAIGenerate (Sunburst generation)', () => {
+  const model = FAL_GENERATION_CHAIN[0];
+
+  it('output has prompt, image_size, quality, num_images, output_format', () => {
+    const result = model.adapt(baseInput, 1);
+
+    expect(result).toHaveProperty('prompt');
+    expect(result).toHaveProperty('image_size');
+    expect(result).toHaveProperty('quality');
+    expect(result).toHaveProperty('num_images');
+    expect(result).toHaveProperty('output_format');
+  });
+
+  it('quality is "high"', () => {
+    const result = model.adapt(baseInput, 1);
+    expect(result.quality).toBe('high');
+  });
+
+  it('maps aspectRatio 4:5 to portrait_4_3', () => {
+    const result = model.adapt({ ...baseInput, aspectRatio: '4:5' }, 1);
+    expect(result.image_size).toBe('portrait_4_3');
+  });
+
+  it('maps aspectRatio 9:16 to portrait_16_9', () => {
+    const result = model.adapt({ ...baseInput, aspectRatio: '9:16' }, 1);
+    expect(result.image_size).toBe('portrait_16_9');
+  });
+});
+
+// ─────────────────────────────────────────────
+// adaptNanoBananaGenerate adapter (Nano Banana generation — index 1)
+// ─────────────────────────────────────────────
+describe('adaptNanoBananaGenerate (Nano Banana generation)', () => {
+  const model = FAL_GENERATION_CHAIN[1];
+
+  it('output has prompt, aspect_ratio, resolution, num_images, reasoning_effort', () => {
+    const result = model.adapt(baseInput, 1);
+
+    expect(result).toHaveProperty('prompt');
+    expect(result).toHaveProperty('aspect_ratio');
+    expect(result).toHaveProperty('resolution');
+    expect(result).toHaveProperty('num_images');
+    expect(result).toHaveProperty('reasoning_effort');
+  });
+
+  it('reasoning_effort is "high"', () => {
+    const result = model.adapt(baseInput, 1);
+    expect(result.reasoning_effort).toBe('high');
+  });
+
+  it('caps num_images at 4', () => {
+    const result = model.adapt(baseInput, 10);
+    expect(result.num_images).toBe(4);
+  });
+
+  it('maps 4:5 to aspect_ratio "4:5" and resolution "896x1120"', () => {
+    const result = model.adapt({ ...baseInput, aspectRatio: '4:5' }, 1);
+    expect(result.aspect_ratio).toBe('4:5');
+    expect(result.resolution).toBe('896x1120');
+  });
+});
+
+// ─────────────────────────────────────────────
+// adaptSeedreamLiteGenerate adapter (Seedream v5 Lite generation — index 3)
+// ─────────────────────────────────────────────
+describe('adaptSeedreamLiteGenerate (Seedream v5 Lite generation)', () => {
+  const model = FAL_GENERATION_CHAIN[3];
+
+  it('output has prompt, image_size, num_images, output_format', () => {
+    const result = model.adapt(baseInput, 2);
+
+    expect(result).toHaveProperty('prompt');
+    expect(result).toHaveProperty('image_size');
+    expect(result).toHaveProperty('num_images');
+    expect(result).toHaveProperty('output_format');
+  });
+
+  it('image_size is always "auto_2K"', () => {
+    const result = model.adapt(baseInput, 2);
+    expect(result.image_size).toBe('auto_2K');
+  });
+
+  it('caps num_images at 6', () => {
+    const result = model.adapt(baseInput, 10);
+    expect(result.num_images).toBe(6);
   });
 });

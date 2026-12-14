@@ -4,7 +4,11 @@ import { ConfigModule } from '@nestjs/config';
 
 import { FalImageService } from './fal-image.service';
 import { S3Service } from '../../../core/s3/s3.service';
-import { FAL_MODEL_CHAIN, FAL_PREVIEW_MODEL } from './fal-models.config';
+import {
+  FAL_MODEL_CHAIN,
+  FAL_GENERATION_CHAIN,
+  FAL_PREVIEW_MODEL,
+} from './fal-models.config';
 import { FalGenerateInput } from './fal.types';
 
 const baseInput: FalGenerateInput = {
@@ -137,12 +141,11 @@ describe('FalImageService (integration)', () => {
     it('falls back through the full chain and uses the last model when all previous fail', async () => {
       const lastModelIndex = FAL_MODEL_CHAIN.length - 1;
 
-      mockFalClient.subscribe
-        .mockRejectedValueOnce(new Error('fail 0'))
-        .mockRejectedValueOnce(new Error('fail 1'))
-        .mockRejectedValueOnce(new Error('fail 2'))
-        .mockRejectedValueOnce(new Error('fail 3'))
-        .mockResolvedValue(makeValidFalResponse());
+      // Reject all models except the last one
+      for (let i = 0; i < lastModelIndex; i++) {
+        mockFalClient.subscribe.mockRejectedValueOnce(new Error(`fail ${i}`));
+      }
+      mockFalClient.subscribe.mockResolvedValue(makeValidFalResponse());
 
       const result = await service.generateForPost(baseInput, 'biz-001');
 
@@ -163,6 +166,89 @@ describe('FalImageService (integration)', () => {
       await expect(
         service.generateForPost(baseInput, 'biz-001'),
       ).rejects.toThrow('All fal.ai models failed');
+    });
+  });
+
+  // ─────────────────────────────────────────────
+  // generateForPost — chain selection (edit vs generation)
+  // ─────────────────────────────────────────────
+  describe('generateForPost — chain selection', () => {
+    it('uses the edit chain (FAL_MODEL_CHAIN) when photoUrl is provided', async () => {
+      const inputWithPhoto: FalGenerateInput = {
+        prompt: 'Test prompt',
+        photoUrl: 'https://example.com/photo.jpg',
+        referenceUrls: [],
+        aspectRatio: '4:5',
+      };
+
+      const result = await service.generateForPost(inputWithPhoto, 'biz-001');
+
+      expect(result.modelId).toBe(FAL_MODEL_CHAIN[0].id);
+    });
+
+    it('uses the edit chain (FAL_MODEL_CHAIN) when referenceUrls are provided', async () => {
+      const inputWithRefs: FalGenerateInput = {
+        prompt: 'Test prompt',
+        referenceUrls: ['https://example.com/ref1.jpg'],
+        aspectRatio: '4:5',
+      };
+
+      const result = await service.generateForPost(inputWithRefs, 'biz-001');
+
+      expect(result.modelId).toBe(FAL_MODEL_CHAIN[0].id);
+    });
+
+    it('uses the generation chain (FAL_GENERATION_CHAIN) when no photoUrl and no referenceUrls', async () => {
+      const inputNoImages: FalGenerateInput = {
+        prompt: 'Test prompt',
+        referenceUrls: [],
+        aspectRatio: '4:5',
+      };
+
+      const result = await service.generateForPost(inputNoImages, 'biz-001');
+
+      expect(result.modelId).toBe(FAL_GENERATION_CHAIN[0].id);
+    });
+
+    it('generation chain model id does not contain "/edit"', async () => {
+      const inputNoImages: FalGenerateInput = {
+        prompt: 'Test prompt',
+        referenceUrls: [],
+        aspectRatio: '4:5',
+      };
+
+      const result = await service.generateForPost(inputNoImages, 'biz-001');
+
+      expect(result.modelId).not.toContain('/edit');
+    });
+
+    it('edit chain model id contains "/edit"', async () => {
+      const inputWithPhoto: FalGenerateInput = {
+        prompt: 'Test prompt',
+        photoUrl: 'https://example.com/photo.jpg',
+        referenceUrls: [],
+        aspectRatio: '4:5',
+      };
+
+      const result = await service.generateForPost(inputWithPhoto, 'biz-001');
+
+      expect(result.modelId).toContain('/edit');
+    });
+
+    it('falls back through generation chain when no images and first model fails', async () => {
+      mockFalClient.subscribe
+        .mockRejectedValueOnce(new Error('Model unavailable'))
+        .mockResolvedValue(makeValidFalResponse());
+
+      const inputNoImages: FalGenerateInput = {
+        prompt: 'Test prompt',
+        referenceUrls: [],
+        aspectRatio: '4:5',
+      };
+
+      const result = await service.generateForPost(inputNoImages, 'biz-001');
+
+      expect(result.modelId).toBe(FAL_GENERATION_CHAIN[1].id);
     });
   });
 

@@ -12,7 +12,11 @@ import {
   FalModelConfig,
   FalApiResponseSchema,
 } from './fal.types';
-import { FAL_MODEL_CHAIN, FAL_PREVIEW_MODEL } from './fal-models.config';
+import {
+  FAL_MODEL_CHAIN,
+  FAL_GENERATION_CHAIN,
+  FAL_PREVIEW_MODEL,
+} from './fal-models.config';
 
 const MAX_RETRIES = 2;
 const BASE_DELAY_MS = 1000;
@@ -36,7 +40,9 @@ export class FalImageService {
     input: FalGenerateInput,
     businessId: string,
   ): Promise<FalGenerateResult> {
-    return this.executeWithFallback(input, businessId, FAL_MODEL_CHAIN, 1);
+    const hasImages = !!input.photoUrl || input.referenceUrls.length > 0;
+    const chain = hasImages ? FAL_MODEL_CHAIN : FAL_GENERATION_CHAIN;
+    return this.executeWithFallback(input, businessId, chain, 1);
   }
 
   async generatePreview(

@@ -1,3 +1,5 @@
+import { TVisualAnalysis } from '../../../designSystem/entities/designSystem.entity';
+
 interface TypographyLevelForPrompt {
   fontFamily: string;
   fontClassification?: string;
@@ -39,13 +41,14 @@ interface BuildFalImagePromptParams {
   format: string;
   language: string;
   audienceContext?: string;
+  visualAnalysis?: TVisualAnalysis;
 }
 
 // Color token → text element mapping (from design system presets)
 // Headline uses 2 colors: Word 1 = primary, Word 2 = foreground
 // Subheadline uses 2 colors: Word 1 = accentForeground, Word 2 = mutedForeground
 // Description = secondary
-// CTA button: background = border, text = primaryForeground
+// CTA text = primaryForeground
 // List: background = muted, text = secondaryForeground, bullet = destructive
 // Canvas: background = background, accent line = accent
 const COLOR_TOKEN_MAP: Record<
@@ -61,6 +64,9 @@ const COLOR_TOKEN_MAP: Record<
 const TYPOGRAPHY_ROLE_MAP: Record<string, string> = {
   heading: 'headline',
   subheading: 'subheadline',
+  body: 'body',
+  description: 'body',
+  caption: 'body',
   cta: 'cta',
 };
 
@@ -145,7 +151,7 @@ COLOR MAPPING FOR TEXT ELEMENTS:
   Headline: first word(s) in ${colors.primary ?? '#000'}, remaining words in ${colors.foreground ?? '#000'} — creates a two-tone heading effect
   Subheadline: first word(s) in ${colors.accentForeground ?? '#000'}, remaining words in ${colors.mutedForeground ?? '#666'}
   Description text: ${colors.secondary ?? '#000'}
-  CTA button: background ${colors.border ?? '#000'}, text ${colors.primaryForeground ?? '#FFF'}
+  CTA text: ${colors.primaryForeground ?? '#FFF'}
   Canvas background: ${colors.background ?? '#FFF'}
   Accent line/decoration: ${colors.accent ?? '#000'}
 
@@ -233,20 +239,6 @@ function buildTextBlock(
         lines.push(`    color: ${colors[colorMap.single] ?? '#000'}`);
       }
 
-      if (ot.type === 'cta') {
-        lines.push(`    button-background: ${colors.border ?? '#000'}`);
-        lines.push(
-          `    button-text-color: ${colors.primaryForeground ?? '#FFF'}`,
-        );
-        lines.push(`    button-border-radius: ${ds?.radius ?? '8px'}`);
-        lines.push(`    button-padding: 12px 24px`);
-        if (ds?.shadow) {
-          lines.push(
-            `    button-shadow: ${ds.shadow.offsetX ?? '0'} ${ds.shadow.offsetY ?? '0'} ${ds.shadow.blur ?? '0'} ${ds.shadow.color ?? 'transparent'}`,
-          );
-        }
-      }
-
       return lines.join('\n');
     })
     .join('\n\n');
@@ -265,7 +257,7 @@ TEXT RENDERING RULES:
 - TWO-TONE HEADINGS: when a heading has two colors specified, split the text — render the first word(s) in color 1 and the remaining words in color 2. This creates a branded two-tone effect
 - HEADING: largest text, positioned in the top or center zone depending on composition
 - SUBHEADING: smaller supporting text, below the heading, also with two-tone coloring if specified
-- CTA: render as a ROUNDED BUTTON with the specified background color, text color, border-radius, padding, and shadow
+- CTA: render as plain text with the specified typography — do NOT render as a button unless the reference image explicitly contains a button element
 - Text MUST be clearly readable — if the photo background is busy, add a semi-transparent panel (60-80% opacity using ${colors.muted ?? colors.background ?? '#F5F5F5'}) behind the text area
 - If gradients exist in the design system, use them as the text background panel instead of solid color
 - Maintain proper text hierarchy: heading > subheading > cta in visual weight and size
@@ -274,19 +266,77 @@ TEXT RENDERING RULES:
 - TEXT DECORATION: if underline is specified, draw a visible line under the text using the text color`;
 }
 
+function buildTemplateReplicationBlock(va: TVisualAnalysis): string {
+  const parts: string[] = [];
+
+  parts.push(`TEMPLATE REPLICATION MODE — MATCH THE REFERENCE DESIGN:
+
+Analyze the reference images carefully and replicate their EXACT design structure.
+You must preserve the layout, decorative elements, and text placement from the reference.
+Change ONLY the text content — keep everything else identical.`);
+
+  if ((va.decorativeGraphics?.length ?? 0) > 0) {
+    const graphicsDesc = va.decorativeGraphics
+      .map((g, i) => {
+        return `  ${i + 1}. ${g.elementType}: color ${g.color}, opacity ${g.opacity}, ${g.orientation}${g.angle ? ` at ${g.angle}°` : ''}
+     Position: x=${g.boundingBox.xPercent}%, y=${g.boundingBox.yPercent}%, w=${g.boundingBox.widthPercent}%, h=${g.boundingBox.heightPercent}%`;
+      })
+      .join('\n');
+
+    parts.push(`DECORATIVE ELEMENTS TO REPLICATE:
+${graphicsDesc}
+
+RULES:
+- Each decorative element MUST appear in the SAME position (use the bounding box percentages)
+- Do NOT change overlay angles, sizes, or colors
+- Do NOT remove or add decorative elements — replicate exactly what is listed`);
+  }
+
+  if ((va.textLayout?.length ?? 0) > 0) {
+    const layoutDesc = va.textLayout
+      .map((t, i) => {
+        return `  ${i + 1}. ${t.role.toUpperCase()}${t.textContent ? ` ("${t.textContent}")` : ''}
+     Color: ${t.fillColor}, stroke: ${t.hasStroke ? 'yes' : 'no'}, height: ~${t.approximateTextHeightPercentOfImage}% of image
+     Position: x=${t.boundingBox.xPercent}%, y=${t.boundingBox.yPercent}%, w=${t.boundingBox.widthPercent}%, h=${t.boundingBox.heightPercent}%`;
+      })
+      .join('\n');
+
+    parts.push(`TEXT LAYOUT TO REPLICATE:
+${layoutDesc}
+
+RULES:
+- Place each text element in the SAME zone as specified by the bounding box
+- Match the approximate text size (height percentage)
+- Use the same text color and stroke style
+- Replace the text CONTENT with the new overlay text, but keep the visual style and position`);
+  }
+
+  return parts.join('\n\n');
+}
+
 function buildPhotoRule(
   hasPhoto: boolean,
   hasReferenceImages: boolean,
 ): string {
   if (hasPhoto) {
     const figureNote = hasReferenceImages
-      ? `The FIRST image (Figure 1) is the background photograph. Any additional images (Figure 2, 3…) are brand style references only — do NOT blend them into the scene.`
+      ? `The FIRST image (Figure 1) is the background photograph. Any additional images (Figure 2, 3…) are brand DESIGN REFERENCES — analyze their composition, text layout, element placement, and visual hierarchy, then replicate the SAME design approach in your output.`
       : `The FIRST image (Figure 1) is the background photograph.`;
+
+    const referenceRule = hasReferenceImages
+      ? `\nREFERENCE IMAGE COMPOSITION RULES:
+- Study the reference images (Figure 2, 3…) carefully — they define the DESIGN TEMPLATE
+- ONLY include design elements (buttons, badges, decorative shapes, icons) that are VISIBLE in the reference images
+- Do NOT invent new UI elements (buttons, cards, frames) that are NOT present in the reference images
+- Match the text placement style, sizing proportions, and visual hierarchy from the reference images
+- If the reference has no button — do NOT add a button. If it has no badge — do NOT add a badge
+- The reference images are the ground truth for what the final design should look like`
+      : '';
 
     return `REFERENCE PHOTO MODE — USE FIGURE 1 AS THE EXACT BACKGROUND:
 ${figureNote}
 
-YOUR TASK: reproduce Figure 1 as the full-bleed background at its ORIGINAL resolution, then composite text and minimal design elements on top.
+YOUR TASK: reproduce Figure 1 as the full-bleed background at its ORIGINAL resolution, then composite text and design elements on top following the style of the reference images.
 
 MANDATORY PRESERVATION RULES FOR FIGURE 1:
 - Output the photograph PIXEL-FOR-PIXEL — same colors, same crop, same lighting, same subjects
@@ -294,11 +344,11 @@ MANDATORY PRESERVATION RULES FOR FIGURE 1:
 - Do NOT add new objects, people, scenery, or elements that were not in the original photo
 - Do NOT apply artistic filters, style transfer, or color grading to the photo
 - The background of the final image must be IDENTICAL to Figure 1
+${referenceRule}
 
 WHAT YOU MUST DO:
 - Composite text overlay elements ON TOP of the unmodified photograph
 - Add a semi-transparent background panel behind text if needed for readability
-- Add brand decorative elements (if specified) as subtle accents — NOT covering the photo
 - The final image should look like a professional social media post with text overlaid on a real photograph`;
   }
 
@@ -317,24 +367,25 @@ BACKGROUND GENERATION RULES:
 
 function buildFormatZones(format: string): string {
   const zones: Record<string, string> = {
-    POST: `FORMAT: Static Post (4:5 portrait)
+    POST: `FORMAT: Static Post (16:9 landscape)
 TEXT PLACEMENT ZONES:
-- HEADING: top 25% of image, horizontally centered
-- SUBHEADING: below heading, within top 40%
-- CTA BUTTON: bottom 20%, horizontally centered
-- Keep the middle zone (30-70% height) for the photo subject to breathe`,
+- HEADING: left or center of image, vertically centered
+- SUBHEADING: below or beside heading
+- BODY: below subheading, within the text area
+- CTA: bottom-right or bottom-center
+- Use the wider horizontal space — place text on one side, leave the other for the photo subject`,
 
     REELS: `FORMAT: Reels (9:16 vertical video cover)
 TEXT PLACEMENT ZONES:
 - HEADING: center of image (40-60% height), large and bold
-- CTA BUTTON: bottom 15%, horizontally centered
+- CTA: bottom 15%, horizontally centered
 - No subheading — vertical format has limited text space
 - Avoid top 10% (UI elements) and bottom 5% (swipe area)`,
 
     STORIES: `FORMAT: Stories (9:16 vertical)
 TEXT PLACEMENT ZONES:
 - HEADING: upper-center (25-45% height), punchy and minimal
-- CTA BUTTON: bottom 20%, horizontally centered
+- CTA: bottom 20%, horizontally centered
 - No subheading — keep minimal for quick consumption
 - Avoid top 15% (username bar) and bottom 10% (reply bar)`,
   };
@@ -352,7 +403,14 @@ export function buildFalImagePrompt(params: BuildFalImagePromptParams): string {
     format,
     language,
     audienceContext,
+    visualAnalysis,
   } = params;
+
+  const hasTemplateData =
+    hasReferenceImages &&
+    visualAnalysis != null &&
+    ((visualAnalysis.decorativeGraphics?.length ?? 0) > 0 ||
+      (visualAnalysis.textLayout?.length ?? 0) > 0);
 
   const sections = [
     `ROLE: You are a professional social media graphic designer. You create polished, brand-consistent marketing visuals with beautiful typography for Instagram and social platforms.`,
@@ -362,6 +420,8 @@ export function buildFalImagePrompt(params: BuildFalImagePromptParams): string {
       : '',
 
     buildPhotoRule(hasPhoto, hasReferenceImages),
+
+    hasTemplateData ? buildTemplateReplicationBlock(visualAnalysis) : '',
 
     buildFormatZones(format),
 

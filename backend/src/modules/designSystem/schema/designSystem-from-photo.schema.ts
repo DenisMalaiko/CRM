@@ -168,11 +168,62 @@ const TypographyLevelSchema = z.object({
   ),
 });
 
+const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
+
+const BoundingBoxSchema = z.object({
+  xPercent: z.number().default(0),
+  yPercent: z.number().default(0),
+  widthPercent: z.number().default(0),
+  heightPercent: z.number().default(0),
+});
+
+const DecorativeGraphicSchema = z.object({
+  elementType: z.string().default('shape'),
+  color: z.string().default('#000000'),
+  opacity: z.number().default(1),
+  orientation: z.string().default('horizontal'),
+  angle: z.number().default(0),
+  boundingBox: BoundingBoxSchema.default({
+    xPercent: 0,
+    yPercent: 0,
+    widthPercent: 0,
+    heightPercent: 0,
+  }),
+});
+
+const TextLayoutBlockSchema = z.object({
+  role: z.string().default('headline'),
+  textContent: z.string().default(''),
+  fillColor: z.string().default('#000000'),
+  hasStroke: z.boolean().default(false),
+  approximateTextHeightPercentOfImage: z.number().default(5),
+  boundingBox: BoundingBoxSchema.default({
+    xPercent: 0,
+    yPercent: 0,
+    widthPercent: 0,
+    heightPercent: 0,
+  }),
+});
+
+const VisualAnalysisSchema = z.object({
+  decorativeGraphics: z.array(DecorativeGraphicSchema).default([]),
+  textLayout: z.array(TextLayoutBlockSchema).default([]),
+});
+
 const TypographySchema = z.object({
   headline: TypographyLevelSchema.default(DEFAULT_TYPOGRAPHY_HEADLINE),
-  subheadline: TypographyLevelSchema.default(DEFAULT_TYPOGRAPHY_SUBHEADLINE),
-  body: TypographyLevelSchema.default(DEFAULT_TYPOGRAPHY_BODY),
-  cta: TypographyLevelSchema.default(DEFAULT_TYPOGRAPHY_CTA),
+  subheadline: z.preprocess(
+    nullToUndefined,
+    TypographyLevelSchema.default(DEFAULT_TYPOGRAPHY_SUBHEADLINE),
+  ),
+  body: z.preprocess(
+    nullToUndefined,
+    TypographyLevelSchema.default(DEFAULT_TYPOGRAPHY_BODY),
+  ),
+  cta: z.preprocess(
+    nullToUndefined,
+    TypographyLevelSchema.default(DEFAULT_TYPOGRAPHY_CTA),
+  ),
 });
 
 const BorderSchema = z.object({
@@ -243,6 +294,10 @@ export const DesignSystemFromPhotoSchema = z.object({
   brandElements: BrandElementsSchema.default(DEFAULT_BRAND_ELEMENTS),
   composition: CompositionSchema.default(DEFAULT_COMPOSITION),
   scene: SceneSchema.default(DEFAULT_SCENE),
+  visualAnalysis: z.preprocess(
+    nullToUndefined,
+    VisualAnalysisSchema.default({ decorativeGraphics: [], textLayout: [] }),
+  ),
 });
 
 export type DesignSystemFromPhoto = z.infer<typeof DesignSystemFromPhotoSchema>;
