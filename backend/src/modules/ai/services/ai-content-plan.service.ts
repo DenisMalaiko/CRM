@@ -24,6 +24,7 @@ import {
 import {
   artDirectorSystemPrompt,
   artDirectorDesignSystemBlock,
+  artDirectorTextLayoutBlock,
   artDirectorAudienceBlock,
   artDirectorTaskBlock,
 } from '../prompts/contentPlan/art-director';
@@ -38,6 +39,7 @@ import {
   buildFalImagePrompt,
   DesignSystemForPrompt,
 } from '../prompts/contentPlan/image-generator';
+import { TVisualAnalysis } from '../../designSystem/entities/designSystem.entity';
 
 export interface ContentPlanSettings {
   business: {
@@ -86,6 +88,7 @@ export interface ContentPlanSettings {
   }[];
   designSystem?: DesignSystemForPrompt & {
     referenceImageUrls?: string[];
+    visualAnalysis?: TVisualAnalysis;
   };
 }
 
@@ -122,18 +125,26 @@ export class AiContentPlanService {
     this.logger.log(`Copywriter done: ${withCopy.posts.length} posts`);
 
     const audienceBlock = this.base.getAudiences(settings.audiences);
+    const textLayoutRoles =
+      settings.designSystem?.visualAnalysis?.textLayout?.map((t) => t.role);
     const final = await this.runArtDirector(
       withCopy.posts,
       business.name,
       language,
       settings.designSystem,
       audienceBlock,
+      textLayoutRoles,
     );
     this.logger.log(`Art Director done: ${final.posts.length} posts`);
 
-    const withPhotos = settings.photos?.length
-      ? await this.runPhotoMatcher(final.posts, settings.photos)
-      : final.posts;
+    let withPhotos: TContentPlanPost[];
+    if (!settings.photos?.length) {
+      withPhotos = final.posts;
+    } else if (settings.photos.length <= final.posts.length) {
+      withPhotos = this.assignPhotosDirect(final.posts, settings.photos);
+    } else {
+      withPhotos = await this.runPhotoMatcher(final.posts, settings.photos);
+    }
     this.logger.log(`Photo Matcher done: ${withPhotos.length} posts`);
 
     const withImages = await this.runImageGenerator(
@@ -212,14 +223,17 @@ export class AiContentPlanService {
     language: string,
     designSystem?: ContentPlanSettings['designSystem'],
     audienceBlock?: string,
+    textLayoutRoles?: string[],
   ) {
     const postsJson = JSON.stringify(posts, null, 2);
+    const hasTextLayout = !!textLayoutRoles?.length;
 
     const prompt = [
       artDirectorSystemPrompt(),
       designSystem ? artDirectorDesignSystemBlock(designSystem) : '',
+      hasTextLayout ? artDirectorTextLayoutBlock(textLayoutRoles) : '',
       audienceBlock ? artDirectorAudienceBlock(audienceBlock) : '',
-      artDirectorTaskBlock(postsJson, businessName, language),
+      artDirectorTaskBlock(postsJson, businessName, language, hasTextLayout),
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -227,6 +241,19 @@ export class AiContentPlanService {
     const response = await this.base.getModel(AiModel.Fast).invoke(prompt);
     const rawText = this.base.extractTextContent(response.content);
     return ContentPlanResponseSchema.parse(this.base.safeParseJson(rawText));
+  }
+
+  private assignPhotosDirect(
+    posts: TContentPlanPost[],
+    photos: NonNullable<ContentPlanSettings['photos']>,
+  ): TContentPlanPost[] {
+    return posts.map((post, i) => {
+      const photo = photos[i % photos.length];
+      return {
+        ...post,
+        photos: [{ photoId: photo.id, url: photo.url }],
+      };
+    });
   }
 
   private async runPhotoMatcher(
@@ -273,7 +300,7 @@ export class AiContentPlanService {
           return { ...post, photos: [] };
         } catch (error) {
           this.logger.warn(
-            `Photo matching failed for post day ${post.day}: ${error.message}`,
+            `Photo matching failed for post day ${post.day}: ${error instanceof Error ? error.message : String(error)}`,
           );
           return { ...post, photos: [] };
         }
@@ -290,8 +317,8 @@ export class AiContentPlanService {
     designSystem?: ContentPlanSettings['designSystem'],
     audienceContext?: string,
   ): Promise<TContentPlanPost[]> {
-    const FORMAT_ASPECT_RATIO: Record<string, '4:5' | '9:16'> = {
-      POST: '4:5',
+    const FORMAT_ASPECT_RATIO: Record<string, '16:9' | '9:16'> = {
+      POST: '16:9',
       REELS: '9:16',
       STORIES: '9:16',
     };
@@ -313,6 +340,7 @@ export class AiContentPlanService {
             format: post.format,
             language,
             audienceContext,
+            visualAnalysis: designSystem?.visualAnalysis,
           });
 
           const input: FalGenerateInput = {
@@ -323,7 +351,7 @@ export class AiContentPlanService {
           };
 
           this.logger.log(
-            `[Day ${post.day}] format=${post.format} photo=${hasPhoto ? 'yes' : 'no'} texts=${overlayTexts.length}`,
+            `[Day ${post.day}] format=${post.format} photo=${hasPhoto ? 'yes' : 'no'} texts=${overlayTexts.length} referenceUrls=${designSystem?.referenceImageUrls?.length ?? 0}`,
           );
 
           const result = await this.falImageService.generateForPost(

@@ -104,6 +104,7 @@ export class DesignSystemService {
         composition: source.composition ?? {},
         scene: source.scene ?? {},
         referenceImages: source.referenceImages ?? [],
+        visualAnalysis: source.visualAnalysis ?? {},
       },
     });
     return this.resolveReferenceUrls(created);
@@ -154,7 +155,8 @@ export class DesignSystemService {
       file.mimetype,
     );
 
-    const created = await this.prisma.designSystem.create({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const created = await (this.prisma.designSystem.create as any)({
       data: {
         name: name || 'Design System (from photo)',
         businessId,
@@ -170,6 +172,7 @@ export class DesignSystemService {
         brandElements: designTokens.brandElements as any,
         composition: designTokens.composition as any,
         scene: designTokens.scene as any,
+        visualAnalysis: designTokens.visualAnalysis,
         referenceImages: [
           {
             url: s3Key,

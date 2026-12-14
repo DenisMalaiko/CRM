@@ -32,17 +32,11 @@ GENERAL RULES:
 
 OVERLAY TEXT RULES:
 - For each post, generate overlayTexts — short text strings designed to be placed ON the image
-- These are NOT the same as the post copy (title/hook/thesis/cta). They are adapted for visual overlay: shorter, punchier, designed to grab attention instantly
+- Overlay texts MUST be derived directly from the post copy (title/hook/cta/thesis). They should closely match the post content — shorten if needed for visual fit, but preserve the original meaning and key words
 - Generate in BOTH languages: Ukrainian (uk) and English (en)
-- Each overlayText has a "type" and "text":
-  - heading: 2-5 words, the main visual statement that grabs attention
-  - subheading: 1 short sentence, supporting context
-  - cta: 2-4 words, action-oriented call to action
-- Number of items depends on format:
-  - POST: heading + subheading + cta (3 items per language)
-  - REELS: heading + cta (2 items per language — no subheading, video has less text space)
-  - STORIES: heading + cta (2 items per language — keep minimal for small screen)
-- Adapt tone to funnel stage: TOFU = curiosity/hook, MOFU = value/authority, BOFU = urgency/action`;
+- Each overlayText has a "type" and "text"
+- Adapt tone to funnel stage: TOFU = curiosity/hook, MOFU = value/authority, BOFU = urgency/action
+- EVERY post overlay text must be UNIQUE — do NOT repeat the same text across different posts`;
 }
 
 export function artDirectorDesignSystemBlock(ds: {
@@ -132,6 +126,53 @@ RULES:
 - If brand decorative motifs exist, mention them in designReference where appropriate`;
 }
 
+export function artDirectorTextLayoutBlock(textRoles: string[]): string {
+  const roleDescriptions: Record<string, string> = {
+    headline:
+      'heading: use the post title or its shortened version (2-5 words)',
+    subheadline:
+      'subheading: use the post hook or a key phrase from it (1 short sentence)',
+    body: 'body: use a key point from the post thesis — 1-2 short sentences that add value or detail',
+    cta: 'cta: use the post cta text directly or shorten to 2-4 words',
+    caption:
+      'caption: a short contextual note from the post content (1 phrase)',
+    description:
+      'description: a brief supporting detail from the post thesis (1-2 sentences)',
+  };
+
+  const roles = textRoles.map((r) => r.toLowerCase());
+  const instructions = roles
+    .map(
+      (role) =>
+        `- ${roleDescriptions[role] ?? `${role}: derive from the most relevant part of the post copy`}`,
+    )
+    .join('\n');
+
+  const typeList = roles
+    .map((r) => {
+      if (r === 'headline') return 'heading';
+      if (r === 'subheadline') return 'subheading';
+      return r;
+    })
+    .join(' + ');
+
+  return `## REFERENCE DESIGN TEXT LAYOUT (MUST FOLLOW)
+
+The reference design has these text elements on the image. You MUST generate overlayTexts with EXACTLY these types for each post:
+
+TEXT ROLES TO GENERATE: ${typeList}
+
+HOW TO DERIVE EACH:
+${instructions}
+
+RULES:
+- Generate EXACTLY these overlay text types — no more, no fewer
+- Each text MUST be unique per post — derived from THAT post's specific content
+- Do NOT use generic placeholder text — every text must reflect the actual post topic
+- Shorten for visual fit but preserve meaning and key words
+- The same structure (types) applies to ALL posts in the plan`;
+}
+
 export function artDirectorAudienceBlock(audienceBlock: string) {
   return `## TARGET AUDIENCE (MUST INFLUENCE VISUAL DIRECTION)
 
@@ -148,7 +189,18 @@ export function artDirectorTaskBlock(
   postsWithCopy: string,
   businessName: string,
   language: string,
+  hasTextLayout: boolean,
 ) {
+  const defaultOverlayRules = hasTextLayout
+    ? `- overlayTexts types are defined in the REFERENCE DESIGN TEXT LAYOUT section above — follow those types exactly`
+    : `- Default overlay text types by format:
+  - POST: heading + subheading + cta (3 items per language)
+  - REELS: heading + cta (2 items per language)
+  - STORIES: heading + cta (2 items per language)
+- heading: use the post title or its shortened version (2-5 words)
+- subheading: use the post hook or a key phrase from it (1 short sentence)
+- cta: use the post cta text directly or shorten to 2-4 words`;
+
   return `## YOUR TASK
 
 Business: ${businessName}
@@ -181,10 +233,12 @@ Return a JSON object:
       "overlayTexts": {
         "uk": [
           { "type": "heading", "text": "Короткий яскравий заголовок" },
+          { "type": "body", "text": "Опис або деталі з тези поста" },
           { "type": "cta", "text": "Заклик до дії" }
         ],
         "en": [
           { "type": "heading", "text": "Short punchy heading" },
+          { "type": "body", "text": "Description or details from post thesis" },
           { "type": "cta", "text": "Call to action" }
         ]
       }
@@ -195,7 +249,9 @@ Return a JSON object:
 RULES:
 - Keep ALL existing fields exactly as they are
 - Add only the designReference and overlayTexts fields
-- overlayTexts must contain both uk and en versions, adapted from post copy but shortened for visual overlay
+${defaultOverlayRules}
+- overlayTexts must contain both uk and en versions, derived directly from post copy — shorten only if needed for visual fit
+- EVERY overlay text must be UNIQUE per post — no two posts should have identical text
 - Match visual style to both format AND funnelStage
 - Maintain visual consistency across all posts
 - ALL text fields MUST be in ${language} (title, hook, thesis, cta) — overlayTexts are always bilingual (uk and en) — designReference is ALWAYS in English

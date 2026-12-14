@@ -112,6 +112,36 @@ export type TReferenceImage = {
   addedAt: string;
 };
 
+export type TBoundingBox = {
+  xPercent: number;
+  yPercent: number;
+  widthPercent: number;
+  heightPercent: number;
+};
+
+export type TDecorativeGraphic = {
+  elementType: string;
+  color: string;
+  opacity: number;
+  orientation: string;
+  angle: number;
+  boundingBox: TBoundingBox;
+};
+
+export type TTextLayoutBlock = {
+  role: string;
+  textContent: string;
+  fillColor: string;
+  hasStroke: boolean;
+  approximateTextHeightPercentOfImage: number;
+  boundingBox: TBoundingBox;
+};
+
+export type TVisualAnalysis = {
+  decorativeGraphics: TDecorativeGraphic[];
+  textLayout: TTextLayoutBlock[];
+};
+
 export type TDesignSystem = {
   id: string;
   name: string;
@@ -130,6 +160,7 @@ export type TDesignSystem = {
   composition: TComposition;
   scene: TScene;
   referenceImages: TReferenceImage[];
+  visualAnalysis?: TVisualAnalysis;
   createdAt: Date;
   updatedAt: Date;
 };

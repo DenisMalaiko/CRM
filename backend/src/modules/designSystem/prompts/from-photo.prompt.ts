@@ -121,5 +121,58 @@ Border radius as CSS value (e.g. "8px", "12px", "0px" for sharp corners, "9999px
 - colorTemperatureK: Kelvin value (3000=warm, 5500=neutral, 7000=cool)
 - environment: "studio", "outdoor", "office", "home", "urban", "nature"
 
-Return ONLY a valid JSON object with all the fields above. Do not include any explanation or markdown formatting.`;
+## VISUAL ANALYSIS
+
+Analyze the visual design elements layered on top of the image. This is critical for replicating the design template.
+
+### DECORATIVE GRAPHIC ELEMENTS
+
+Identify graphic design elements that are layered over the photo. Examples:
+- Diagonal color stripes or translucent overlays
+- Geometric shapes (rectangles, circles, triangles)
+- Color panels or frames
+- Background accents or gradient overlays
+- Lines or borders used for decoration
+
+For each decorative element return:
+- elementType: "stripe" | "diagonal overlay" | "panel" | "shape" | "frame" | "gradient overlay"
+- color: approximate HEX color
+- opacity: 0-1
+- orientation: "horizontal" | "vertical" | "diagonal"
+- angle: degrees (0-360, relevant for diagonal elements)
+- boundingBox: { xPercent, yPercent, widthPercent, heightPercent } — position as percentage of image dimensions (0-100)
+
+If no decorative elements are visible, return an empty array.
+IMPORTANT: Decorative overlays such as diagonal stripes MUST be detected and described.
+
+### TEXT LAYOUT
+
+Detect text blocks ONLY if the text is clearly visible as a graphic overlay added on top of the image.
+
+A valid text block must meet ALL conditions:
+- Clearly readable letters
+- Large enough to function as headline/subheadline/CTA
+- Intentionally placed as part of the design
+- Visually separated from photographed objects
+
+Do NOT detect text on clothing, jerseys, logos, objects inside the photo, or background elements.
+If no clear overlay text exists, return an empty array.
+
+For each text block return:
+- role: "headline" | "subheadline" | "cta" | "caption"
+- textContent: exact text if readable, or "" if unreadable
+- fillColor: approximate HEX color of the text
+- hasStroke: true if text has visible outline/stroke
+- approximateTextHeightPercentOfImage: estimated text height as % of image height
+- boundingBox: { xPercent, yPercent, widthPercent, heightPercent } — position as percentage of image dimensions (0-100)
+
+Return these in a "visualAnalysis" field:
+{
+  "visualAnalysis": {
+    "decorativeGraphics": [...],
+    "textLayout": [...]
+  }
+}
+
+Return ONLY a valid JSON object with all the fields above, including visualAnalysis. Do not include any explanation or markdown formatting.`;
 }

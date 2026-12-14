@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   Business,
   TargetAudience,
@@ -18,7 +18,10 @@ import {
   UpdateContentPlanPostDto,
 } from './dto/contentPlan.dto';
 import { TContentPlanPost } from './entities/contentPlan.entity';
-import { TReferenceImage } from '../designSystem/entities/designSystem.entity';
+import {
+  TReferenceImage,
+  TVisualAnalysis,
+} from '../designSystem/entities/designSystem.entity';
 import { getPhotoDescriptionText } from '../gallery/utils/photo-description.util';
 
 const CONTENT_PLAN_LIST_SELECT = {
@@ -50,6 +53,8 @@ const CONTENT_PLAN_LIST_SELECT = {
 
 @Injectable()
 export class ContentPlanService {
+  private readonly logger = new Logger(ContentPlanService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly aiContentPlanService: AiContentPlanService,
@@ -135,7 +140,8 @@ export class ContentPlanService {
 
     let designSystemForAi: ContentPlanSettings['designSystem'];
     if (dto.designSystemId) {
-      const ds = await this.prisma.designSystem.findUnique({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const ds = (await (this.prisma.designSystem.findUnique as any)({
         where: { id: dto.designSystemId },
         select: {
           colors: true,
@@ -149,9 +155,26 @@ export class ContentPlanService {
           composition: true,
           scene: true,
           referenceImages: true,
+          visualAnalysis: true,
         },
-      });
+      })) as {
+        colors: unknown;
+        gradients: unknown;
+        typography: unknown;
+        radius: string;
+        border: unknown;
+        shadow: unknown;
+        spacing: unknown;
+        brandElements: unknown;
+        composition: unknown;
+        scene: unknown;
+        referenceImages: unknown;
+        visualAnalysis: unknown;
+      } | null;
       if (ds) {
+        this.logger.log(
+          `DS loaded: referenceImages=${((ds.referenceImages as TReferenceImage[]) ?? []).length}, visualAnalysis=${JSON.stringify(ds.visualAnalysis) !== '{}' ? 'present' : 'empty'}`,
+        );
         designSystemForAi = {
           colors: ds.colors as Record<string, string>,
           gradients: ds.gradients as Record<string, unknown>[],
@@ -166,6 +189,12 @@ export class ContentPlanService {
           referenceImageUrls: (
             (ds.referenceImages as TReferenceImage[]) ?? []
           ).map((img) => this.storageUrlService.getPublicUrl(img.url)),
+          visualAnalysis:
+            (ds.visualAnalysis as TVisualAnalysis) ??
+            ({
+              decorativeGraphics: [],
+              textLayout: [],
+            } satisfies TVisualAnalysis),
         };
       }
     }

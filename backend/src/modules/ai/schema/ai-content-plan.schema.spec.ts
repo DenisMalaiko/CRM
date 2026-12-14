@@ -33,9 +33,21 @@ describe('OverlayTextSchema', () => {
     expect(result.type).toBe('cta');
   });
 
+  it('parses valid body, description, and caption overlay types', () => {
+    expect(
+      OverlayTextSchema.parse({ type: 'body', text: 'Some text' }).type,
+    ).toBe('body');
+    expect(
+      OverlayTextSchema.parse({ type: 'description', text: 'Desc' }).type,
+    ).toBe('description');
+    expect(OverlayTextSchema.parse({ type: 'caption', text: 'Cap' }).type).toBe(
+      'caption',
+    );
+  });
+
   it('fails validation when type is not in the allowed enum', () => {
     expect(() =>
-      OverlayTextSchema.parse({ type: 'body', text: 'Some text' }),
+      OverlayTextSchema.parse({ type: 'invalid_type', text: 'Some text' }),
     ).toThrow();
   });
 
@@ -107,7 +119,7 @@ describe('OverlayTextsSchema', () => {
   it('fails validation when a nested item has an invalid type enum', () => {
     expect(() =>
       OverlayTextsSchema.parse({
-        uk: [{ type: 'caption', text: 'Invalid type' }],
+        uk: [{ type: 'unknown_type', text: 'Invalid type' }],
         en: [],
       }),
     ).toThrow();

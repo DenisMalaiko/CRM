@@ -210,7 +210,7 @@ describe('buildFalImagePrompt — format zones', () => {
   it('includes POST format text placement zones for POST format', () => {
     const result = buildFalImagePrompt({ ...baseParams, format: 'POST' });
 
-    expect(result).toContain('Static Post (4:5 portrait)');
+    expect(result).toContain('Static Post (16:9 landscape)');
   });
 
   it('includes REELS format text placement zones for REELS format', () => {
@@ -228,7 +228,7 @@ describe('buildFalImagePrompt — format zones', () => {
   it('falls back to POST format zones for unknown format values', () => {
     const result = buildFalImagePrompt({ ...baseParams, format: 'CAROUSEL' });
 
-    expect(result).toContain('Static Post (4:5 portrait)');
+    expect(result).toContain('Static Post (16:9 landscape)');
   });
 });
 
@@ -532,15 +532,15 @@ describe('buildFalImagePrompt — with overlay texts', () => {
     expect(result).toContain('weight: 600');
   });
 
-  it('includes button-background for cta text when designSystem is provided', () => {
+  it('renders cta as plain text without button styling', () => {
     const result = buildFalImagePrompt({
       ...baseParams,
       designSystem: makeDesignSystem(),
       overlayTexts: [{ type: 'cta', text: 'Buy Now' }],
     });
 
-    expect(result).toContain('button-background:');
-    expect(result).toContain('button-border-radius:');
+    expect(result).toContain('CTA: "Buy Now"');
+    expect(result).not.toContain('button-background');
   });
 
   it('renders Ukrainian language hint when language is ua', () => {
@@ -655,6 +655,277 @@ describe('buildFalImagePrompt — with overlay texts', () => {
     });
 
     expect(result).toContain('text-decoration: underline');
+  });
+});
+
+// ─────────────────────────────────────────────
+// buildFalImagePrompt — visualAnalysis / template replication
+// ─────────────────────────────────────────────
+describe('buildFalImagePrompt — visualAnalysis template replication', () => {
+  const visualAnalysisWithData = {
+    decorativeGraphics: [
+      {
+        elementType: 'stripe',
+        color: '#1A1A1A',
+        opacity: 0.8,
+        orientation: 'diagonal',
+        angle: 45,
+        boundingBox: {
+          xPercent: 0,
+          yPercent: 0,
+          widthPercent: 100,
+          heightPercent: 10,
+        },
+      },
+    ],
+    textLayout: [
+      {
+        role: 'headline',
+        textContent: 'Summer Sale',
+        fillColor: '#FFFFFF',
+        hasStroke: false,
+        approximateTextHeightPercentOfImage: 12,
+        boundingBox: {
+          xPercent: 10,
+          yPercent: 20,
+          widthPercent: 80,
+          heightPercent: 15,
+        },
+      },
+    ],
+  };
+
+  const emptyVisualAnalysis = {
+    decorativeGraphics: [],
+    textLayout: [],
+  };
+
+  it('includes TEMPLATE REPLICATION MODE block when hasReferenceImages=true and visualAnalysis has data', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: visualAnalysisWithData,
+    });
+
+    expect(result).toContain('TEMPLATE REPLICATION MODE');
+    expect(result).toContain('replicate their EXACT design structure');
+  });
+
+  it('does not include TEMPLATE REPLICATION MODE when visualAnalysis has empty arrays', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: emptyVisualAnalysis,
+    });
+
+    expect(result).not.toContain('TEMPLATE REPLICATION MODE');
+  });
+
+  it('does not include TEMPLATE REPLICATION MODE when hasReferenceImages is false even if visualAnalysis has data', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: false,
+      visualAnalysis: visualAnalysisWithData,
+    });
+
+    expect(result).not.toContain('TEMPLATE REPLICATION MODE');
+  });
+
+  it('does not include TEMPLATE REPLICATION MODE when visualAnalysis is undefined', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: undefined,
+    });
+
+    expect(result).not.toContain('TEMPLATE REPLICATION MODE');
+  });
+
+  it('template replication block contains bounding box positions for decorative elements', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: visualAnalysisWithData,
+    });
+
+    expect(result).toContain('DECORATIVE ELEMENTS TO REPLICATE:');
+    expect(result).toContain('stripe');
+    expect(result).toContain('x=0%, y=0%, w=100%, h=10%');
+  });
+
+  it('template replication block contains text layout positions', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: visualAnalysisWithData,
+    });
+
+    expect(result).toContain('TEXT LAYOUT TO REPLICATE:');
+    expect(result).toContain('HEADLINE');
+    expect(result).toContain('x=10%, y=20%, w=80%, h=15%');
+  });
+
+  it('template replication block includes element color and opacity', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: visualAnalysisWithData,
+    });
+
+    expect(result).toContain('color #1A1A1A');
+    expect(result).toContain('opacity 0.8');
+  });
+
+  it('template replication block includes text fill color and stroke status', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: visualAnalysisWithData,
+    });
+
+    expect(result).toContain('Color: #FFFFFF');
+    expect(result).toContain('stroke: no');
+  });
+
+  it('template replication block includes angle when decorative element has non-zero angle', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: visualAnalysisWithData,
+    });
+
+    expect(result).toContain('45°');
+  });
+
+  it('omits angle from decorative element description when angle is 0', () => {
+    const vaWithZeroAngle = {
+      decorativeGraphics: [
+        {
+          elementType: 'bar',
+          color: '#000000',
+          opacity: 1,
+          orientation: 'horizontal',
+          angle: 0,
+          boundingBox: {
+            xPercent: 0,
+            yPercent: 0,
+            widthPercent: 100,
+            heightPercent: 5,
+          },
+        },
+      ],
+      textLayout: [],
+    };
+
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: vaWithZeroAngle,
+    });
+
+    expect(result).toContain('TEMPLATE REPLICATION MODE');
+    expect(result).not.toContain('at 0°');
+  });
+
+  it('includes text content in template replication when textContent is non-empty', () => {
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: visualAnalysisWithData,
+    });
+
+    expect(result).toContain('"Summer Sale"');
+  });
+
+  it('omits text content parenthetical when textContent is empty', () => {
+    const vaWithEmptyContent = {
+      decorativeGraphics: [],
+      textLayout: [
+        {
+          role: 'subheadline',
+          textContent: '',
+          fillColor: '#333333',
+          hasStroke: false,
+          approximateTextHeightPercentOfImage: 7,
+          boundingBox: {
+            xPercent: 10,
+            yPercent: 40,
+            widthPercent: 80,
+            heightPercent: 8,
+          },
+        },
+      ],
+    };
+
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: vaWithEmptyContent,
+    });
+
+    expect(result).toContain('SUBHEADLINE');
+    expect(result).not.toContain('("")');
+  });
+
+  it('includes DECORATIVE ELEMENTS block but not TEXT LAYOUT block when only decorativeGraphics has data', () => {
+    const vaOnlyGraphics = {
+      decorativeGraphics: [
+        {
+          elementType: 'circle',
+          color: '#FF0000',
+          opacity: 0.5,
+          orientation: 'horizontal',
+          angle: 0,
+          boundingBox: {
+            xPercent: 80,
+            yPercent: 5,
+            widthPercent: 15,
+            heightPercent: 15,
+          },
+        },
+      ],
+      textLayout: [],
+    };
+
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: vaOnlyGraphics,
+    });
+
+    expect(result).toContain('DECORATIVE ELEMENTS TO REPLICATE:');
+    expect(result).not.toContain('TEXT LAYOUT TO REPLICATE:');
+  });
+
+  it('includes TEXT LAYOUT block but not DECORATIVE ELEMENTS block when only textLayout has data', () => {
+    const vaOnlyText = {
+      decorativeGraphics: [],
+      textLayout: [
+        {
+          role: 'cta',
+          textContent: 'Buy Now',
+          fillColor: '#FFFFFF',
+          hasStroke: true,
+          approximateTextHeightPercentOfImage: 6,
+          boundingBox: {
+            xPercent: 20,
+            yPercent: 75,
+            widthPercent: 60,
+            heightPercent: 8,
+          },
+        },
+      ],
+    };
+
+    const result = buildFalImagePrompt({
+      ...baseParams,
+      hasReferenceImages: true,
+      visualAnalysis: vaOnlyText,
+    });
+
+    expect(result).not.toContain('DECORATIVE ELEMENTS TO REPLICATE:');
+    expect(result).toContain('TEXT LAYOUT TO REPLICATE:');
+    expect(result).toContain('stroke: yes');
   });
 });
 
