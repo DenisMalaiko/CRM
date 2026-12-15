@@ -2,6 +2,8 @@ import {
   OverlayTextSchema,
   OverlayTextsSchema,
   ContentPlanPostSchema,
+  BatchPhotoAssignmentSchema,
+  BatchPhotoMatcherResponseSchema,
 } from './ai-content-plan.schema';
 
 // ─────────────────────────────────────────────
@@ -192,6 +194,130 @@ describe('ContentPlanPostSchema — overlayTexts', () => {
         overlayTexts: {
           uk: [],
         },
+      }),
+    ).toThrow();
+  });
+});
+
+// ─────────────────────────────────────────────
+// BatchPhotoAssignmentSchema
+// ─────────────────────────────────────────────
+describe('BatchPhotoAssignmentSchema', () => {
+  it('parses a valid assignment with one photo', () => {
+    const result = BatchPhotoAssignmentSchema.parse({
+      postDay: 1,
+      photoIds: ['photo-abc'],
+    });
+
+    expect(result.postDay).toBe(1);
+    expect(result.photoIds).toEqual(['photo-abc']);
+  });
+
+  it('parses a valid assignment with multiple photos', () => {
+    const result = BatchPhotoAssignmentSchema.parse({
+      postDay: 2,
+      photoIds: ['photo-1', 'photo-2', 'photo-3'],
+    });
+
+    expect(result.photoIds).toHaveLength(3);
+  });
+
+  it('parses a valid assignment with empty photoIds array', () => {
+    const result = BatchPhotoAssignmentSchema.parse({
+      postDay: 3,
+      photoIds: [],
+    });
+
+    expect(result.postDay).toBe(3);
+    expect(result.photoIds).toEqual([]);
+  });
+
+  it('fails validation when postDay is missing', () => {
+    expect(() =>
+      BatchPhotoAssignmentSchema.parse({ photoIds: ['photo-1'] }),
+    ).toThrow();
+  });
+
+  it('fails validation when photoIds is missing', () => {
+    expect(() => BatchPhotoAssignmentSchema.parse({ postDay: 1 })).toThrow();
+  });
+
+  it('fails validation when photoIds contains a non-string element', () => {
+    expect(() =>
+      BatchPhotoAssignmentSchema.parse({ postDay: 1, photoIds: [42] }),
+    ).toThrow();
+  });
+
+  it('fails validation when postDay is not a number', () => {
+    expect(() =>
+      BatchPhotoAssignmentSchema.parse({ postDay: 'one', photoIds: [] }),
+    ).toThrow();
+  });
+});
+
+// ─────────────────────────────────────────────
+// BatchPhotoMatcherResponseSchema
+// ─────────────────────────────────────────────
+describe('BatchPhotoMatcherResponseSchema', () => {
+  it('parses a valid response with three assignments', () => {
+    const result = BatchPhotoMatcherResponseSchema.parse({
+      assignments: [
+        { postDay: 1, photoIds: ['photo-1'] },
+        { postDay: 2, photoIds: ['photo-2', 'photo-3'] },
+        { postDay: 3, photoIds: [] },
+      ],
+    });
+
+    expect(result.assignments).toHaveLength(3);
+    expect(result.assignments[0].postDay).toBe(1);
+    expect(result.assignments[1].photoIds).toEqual(['photo-2', 'photo-3']);
+    expect(result.assignments[2].photoIds).toEqual([]);
+  });
+
+  it('parses a valid response with an empty assignments array', () => {
+    const result = BatchPhotoMatcherResponseSchema.parse({ assignments: [] });
+
+    expect(result.assignments).toEqual([]);
+  });
+
+  it('parses a response where all assignments have empty photoIds', () => {
+    const result = BatchPhotoMatcherResponseSchema.parse({
+      assignments: [
+        { postDay: 1, photoIds: [] },
+        { postDay: 2, photoIds: [] },
+        { postDay: 3, photoIds: [] },
+      ],
+    });
+
+    result.assignments.forEach((a) => expect(a.photoIds).toEqual([]));
+  });
+
+  it('fails validation when assignments field is missing', () => {
+    expect(() =>
+      BatchPhotoMatcherResponseSchema.parse({ posts: [] }),
+    ).toThrow();
+  });
+
+  it('fails validation when an assignment is missing postDay', () => {
+    expect(() =>
+      BatchPhotoMatcherResponseSchema.parse({
+        assignments: [{ photoIds: ['photo-1'] }],
+      }),
+    ).toThrow();
+  });
+
+  it('fails validation when an assignment is missing photoIds', () => {
+    expect(() =>
+      BatchPhotoMatcherResponseSchema.parse({
+        assignments: [{ postDay: 1 }],
+      }),
+    ).toThrow();
+  });
+
+  it('fails validation when assignments is not an array', () => {
+    expect(() =>
+      BatchPhotoMatcherResponseSchema.parse({
+        assignments: { postDay: 1, photoIds: [] },
       }),
     ).toThrow();
   });

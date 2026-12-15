@@ -13,7 +13,7 @@ export const StrategistPostSchema = z.object({
 export const StrategistResponseSchema = z.object({
   title: z.string(),
   description: z.string(),
-  posts: z.array(StrategistPostSchema).min(1),
+  posts: z.array(StrategistPostSchema).length(3),
 });
 
 export const CopywriterPostSchema = StrategistPostSchema.extend({
@@ -24,7 +24,7 @@ export const CopywriterPostSchema = StrategistPostSchema.extend({
 });
 
 export const CopywriterResponseSchema = z.object({
-  posts: z.array(CopywriterPostSchema).min(1),
+  posts: z.array(CopywriterPostSchema).length(3),
 });
 
 export const ContentPlanPostPhotoSchema = z.object({
@@ -57,14 +57,26 @@ export const ContentPlanPostSchema = CopywriterPostSchema.extend({
 });
 
 export const ContentPlanResponseSchema = z.object({
-  posts: z.array(ContentPlanPostSchema).min(1),
+  posts: z.array(ContentPlanPostSchema).length(3),
 });
 
 export const PhotoMatcherResponseSchema = z.object({
   photoId: z.string().nullable(),
 });
 
+export const BatchPhotoAssignmentSchema = z.object({
+  postDay: z.number(),
+  photoIds: z.array(z.string()),
+});
+
+export const BatchPhotoMatcherResponseSchema = z.object({
+  assignments: z.array(BatchPhotoAssignmentSchema),
+});
+
 export type TContentPlanPostPhoto = z.infer<typeof ContentPlanPostPhotoSchema>;
 export type TOverlayText = z.infer<typeof OverlayTextSchema>;
 export type TOverlayTexts = z.infer<typeof OverlayTextsSchema>;
 export type TContentPlanPost = z.infer<typeof ContentPlanPostSchema>;
+export type TBatchPhotoMatcherResponse = z.infer<
+  typeof BatchPhotoMatcherResponseSchema
+>;

@@ -4,7 +4,7 @@ import {
   StrategistResponseSchema,
   CopywriterResponseSchema,
   ContentPlanResponseSchema,
-  PhotoMatcherResponseSchema,
+  BatchPhotoMatcherResponseSchema,
   TContentPlanPost,
 } from '../schema/ai-content-plan.schema';
 import {
@@ -29,8 +29,8 @@ import {
   artDirectorTaskBlock,
 } from '../prompts/contentPlan/art-director';
 import {
-  photoMatcherSystemPrompt,
-  photoMatcherTaskBlock,
+  batchPhotoMatcherSystemPrompt,
+  batchPhotoMatcherTaskBlock,
 } from '../prompts/contentPlan/photo-matcher';
 import { z } from 'zod';
 import { FalImageService } from '../fal/fal-image.service';
@@ -143,7 +143,10 @@ export class AiContentPlanService {
     } else if (settings.photos.length <= final.posts.length) {
       withPhotos = this.assignPhotosDirect(final.posts, settings.photos);
     } else {
-      withPhotos = await this.runPhotoMatcher(final.posts, settings.photos);
+      withPhotos = await this.runBatchPhotoMatcher(
+        final.posts,
+        settings.photos,
+      );
     }
     this.logger.log(`Photo Matcher done: ${withPhotos.length} posts`);
 
@@ -256,58 +259,87 @@ export class AiContentPlanService {
     });
   }
 
-  private async runPhotoMatcher(
+  private async runBatchPhotoMatcher(
     posts: TContentPlanPost[],
-    photos: ContentPlanSettings['photos'],
+    photos: NonNullable<ContentPlanSettings['photos']>,
   ): Promise<TContentPlanPost[]> {
-    if (!photos?.length) return posts;
+    if (!photos.length) return posts;
 
     const photoDescriptions = photos.map((p) => ({
       id: p.id,
       description: p.description,
     }));
 
-    const results = await Promise.all(
-      posts.map(async (post) => {
-        try {
-          const prompt = [
-            photoMatcherSystemPrompt(),
-            photoMatcherTaskBlock(
-              post.designReference,
-              post.format,
-              photoDescriptions,
-            ),
-          ].join('\n\n');
+    const postSummaries = posts.map((p) => ({
+      day: p.day,
+      designReference: p.designReference,
+      format: p.format,
+    }));
 
-          const response = await this.base
-            .getModel(AiModel.Fast)
-            .invoke(prompt);
-          const rawText = this.base.extractTextContent(response.content);
-          const parsed = PhotoMatcherResponseSchema.parse(
-            this.base.safeParseJson(rawText),
-          );
+    try {
+      const prompt = [
+        batchPhotoMatcherSystemPrompt(),
+        batchPhotoMatcherTaskBlock(postSummaries, photoDescriptions),
+      ].join('\n\n');
 
-          if (parsed.photoId) {
-            const matchedPhoto = photos.find((p) => p.id === parsed.photoId);
-            if (matchedPhoto) {
-              return {
-                ...post,
-                photos: [{ photoId: matchedPhoto.id, url: matchedPhoto.url }],
-              };
+      const response = await this.base.getModel(AiModel.Fast).invoke(prompt);
+      const rawText = this.base.extractTextContent(response.content);
+      const parsed = BatchPhotoMatcherResponseSchema.parse(
+        this.base.safeParseJson(rawText),
+      );
+
+      const photoMap = new Map(photos.map((p) => [p.id, p]));
+      const usedPhotoIds = new Set<string>();
+
+      const result = posts.map((post) => {
+        const assignment = parsed.assignments.find(
+          (a) => a.postDay === post.day,
+        );
+        if (!assignment?.photoIds.length) return { ...post, photos: [] };
+
+        const matchedPhotos = assignment.photoIds
+          .map((id) => {
+            const photo = photoMap.get(id);
+            if (photo) {
+              usedPhotoIds.add(id);
+              return { photoId: photo.id, url: photo.url };
+            }
+            return null;
+          })
+          .filter(Boolean) as { photoId: string; url: string }[];
+
+        return { ...post, photos: matchedPhotos };
+      });
+
+      const unusedPhotos = photos.filter((p) => !usedPhotoIds.has(p.id));
+      if (unusedPhotos.length) {
+        this.logger.warn(
+          `${unusedPhotos.length} photos not assigned by AI, distributing to posts with fewest photos`,
+        );
+        for (const photo of unusedPhotos) {
+          let minIdx = 0;
+          for (let i = 1; i < result.length; i++) {
+            if (result[i].photos.length < result[minIdx].photos.length) {
+              minIdx = i;
             }
           }
-
-          return { ...post, photos: [] };
-        } catch (error) {
-          this.logger.warn(
-            `Photo matching failed for post day ${post.day}: ${error instanceof Error ? error.message : String(error)}`,
-          );
-          return { ...post, photos: [] };
+          result[minIdx] = {
+            ...result[minIdx],
+            photos: [
+              ...result[minIdx].photos,
+              { photoId: photo.id, url: photo.url },
+            ],
+          };
         }
-      }),
-    );
+      }
 
-    return results;
+      return result;
+    } catch (error) {
+      this.logger.warn(
+        `Batch photo matching failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return this.assignPhotosDirect(posts, photos);
+    }
   }
 
   private async runImageGenerator(

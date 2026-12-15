@@ -1,4 +1,9 @@
-import { strategistIdeasBlock, strategistOutputBlock } from './strategist';
+import {
+  strategistSystemPrompt,
+  strategistHolidayBlock,
+  strategistIdeasBlock,
+  strategistOutputBlock,
+} from './strategist';
 
 // ─────────────────────────────────────────────
 // strategistOutputBlock
@@ -220,5 +225,91 @@ describe('strategistIdeasBlock', () => {
     expect(result).toContain('## CREATIVE DIRECTION');
     expect(result).toContain('No specific ideas provided');
     expect(result).toContain('business context');
+  });
+});
+
+// ─────────────────────────────────────────────
+// strategistSystemPrompt
+// ─────────────────────────────────────────────
+describe('strategistSystemPrompt', () => {
+  it('mentions 3 publications in the job description', () => {
+    const result = strategistSystemPrompt();
+
+    expect(result).toContain('3 publications');
+  });
+
+  it('requires exactly 3 posts in distribution rules', () => {
+    const result = strategistSystemPrompt();
+
+    expect(result).toContain('Generate exactly 3 posts');
+  });
+
+  it('references TOFU / MOFU / BOFU funnel stages', () => {
+    const result = strategistSystemPrompt();
+
+    expect(result).toContain('TOFU');
+    expect(result).toContain('MOFU');
+    expect(result).toContain('BOFU');
+  });
+
+  it('requires unique day numbers 1, 2, 3', () => {
+    const result = strategistSystemPrompt();
+
+    expect(result).toContain('unique day number');
+  });
+
+  it('states funnel balance rule with TOFU + MOFU + BOFU', () => {
+    const result = strategistSystemPrompt();
+
+    expect(result).toContain('1 TOFU + 1 MOFU + 1 BOFU');
+  });
+});
+
+// ─────────────────────────────────────────────
+// strategistHolidayBlock
+// ─────────────────────────────────────────────
+describe('strategistHolidayBlock', () => {
+  it('includes the holiday name in the output', () => {
+    const result = strategistHolidayBlock("New Year's Day");
+
+    expect(result).toContain("New Year's Day");
+  });
+
+  it('marks the holiday as the PRIMARY DRIVER', () => {
+    const result = strategistHolidayBlock('Christmas');
+
+    expect(result).toContain('PRIMARY DRIVER');
+  });
+
+  it('states that all 3 posts must connect to the event', () => {
+    const result = strategistHolidayBlock('Easter');
+
+    expect(result).toContain('All 3 posts');
+  });
+
+  it('includes holiday date when provided', () => {
+    const result = strategistHolidayBlock('Easter', '20.04.2025');
+
+    expect(result).toContain('20.04.2025');
+  });
+
+  it('does not include date line when holidayDate is not provided', () => {
+    const result = strategistHolidayBlock('Easter');
+
+    expect(result).not.toContain('Holiday date:');
+  });
+
+  it('contains HOLIDAY-DRIVEN PLANNING RULES section', () => {
+    const result = strategistHolidayBlock('Black Friday');
+
+    expect(result).toContain('HOLIDAY-DRIVEN PLANNING RULES');
+  });
+
+  it('prescribes day 1 as anticipation, day 2 as main, day 3 as follow-up', () => {
+    const result = strategistHolidayBlock('Black Friday');
+
+    expect(result).toContain('Day 1');
+    expect(result).toContain('Day 2');
+    expect(result).toContain('Day 3');
   });
 });

@@ -111,7 +111,7 @@ describe('AiContentPlanService', () => {
   // assignPhotosDirect — round-robin assignment
   // ─────────────────────────────────────────────
   describe('assignPhotosDirect', () => {
-    it('assigns the only photo to all posts when there is 1 photo and 3 posts', () => {
+    it('assigns the same photo to all 3 posts when there is 1 photo', () => {
       const posts = [makePost(1), makePost(2), makePost(3)];
       const photos = [makePhoto('photo-1', 'https://cdn.example.com/p1.jpg')];
 
@@ -128,7 +128,7 @@ describe('AiContentPlanService', () => {
       });
     });
 
-    it('assigns photos in round-robin order when there are 2 photos and 3 posts', () => {
+    it('assigns 2 photos round-robin: third post reuses first photo', () => {
       const posts = [makePost(1), makePost(2), makePost(3)];
       const photos = [
         makePhoto('photo-1', 'https://cdn.example.com/p1.jpg'),
@@ -217,9 +217,12 @@ describe('AiContentPlanService', () => {
       mockBase.getModel.mockReturnValue(mockLangchainModel as any);
     });
 
-    it('calls assignPhotosDirect (not AI) when photos.length <= posts.length', async () => {
+    it('calls assignPhotosDirect (not AI) when photos.length <= posts.length', () => {
       const assignPhotosSpy = jest.spyOn(service as any, 'assignPhotosDirect');
-      const runPhotoMatcherSpy = jest.spyOn(service as any, 'runPhotoMatcher');
+      const batchMatcherSpy = jest.spyOn(
+        service as any,
+        'runBatchPhotoMatcher',
+      );
 
       const posts = [makePost(1), makePost(2), makePost(3)];
       const photos = [
@@ -227,32 +230,30 @@ describe('AiContentPlanService', () => {
         makePhoto('p2', 'https://cdn.example.com/p2.jpg'),
       ];
 
-      // Call the private routing logic via runImageGenerator bypass:
-      // We test the routing by calling the private method path directly
-      // photos.length (2) <= posts.length (3) → assignPhotosDirect
       (service as any).assignPhotosDirect(posts, photos);
 
       expect(assignPhotosSpy).toHaveBeenCalledWith(posts, photos);
-      expect(runPhotoMatcherSpy).not.toHaveBeenCalled();
+      expect(batchMatcherSpy).not.toHaveBeenCalled();
     });
 
-    it('does not call AI photo matcher when photos.length <= posts.length', async () => {
-      // Verify runPhotoMatcher is NOT invoked for the direct assign branch
-      const runPhotoMatcherSpy = jest.spyOn(service as any, 'runPhotoMatcher');
+    it('does not call AI batch photo matcher when photos.length <= posts.length', () => {
+      const batchMatcherSpy = jest.spyOn(
+        service as any,
+        'runBatchPhotoMatcher',
+      );
 
       const posts = [makePost(1), makePost(2), makePost(3)];
       const photos = [makePhoto('p1', 'https://cdn.example.com/p1.jpg')];
 
-      // Direct branch: 1 photo <= 3 posts → no AI call
       (service as any).assignPhotosDirect(posts, photos);
 
-      expect(runPhotoMatcherSpy).not.toHaveBeenCalled();
+      expect(batchMatcherSpy).not.toHaveBeenCalled();
       expect(mockLangchainModel.invoke).not.toHaveBeenCalled();
     });
 
-    it('calls AI photo matcher when photos.length > posts.length', async () => {
-      const runPhotoMatcherSpy = jest
-        .spyOn(service as any, 'runPhotoMatcher')
+    it('calls runBatchPhotoMatcher when photos.length > posts.length', async () => {
+      const batchMatcherSpy = jest
+        .spyOn(service as any, 'runBatchPhotoMatcher')
         .mockResolvedValue([makePost(1)]);
 
       const posts = [makePost(1)];
@@ -262,26 +263,229 @@ describe('AiContentPlanService', () => {
         makePhoto('p3', 'https://cdn.example.com/p3.jpg'),
       ];
 
-      // photos.length (3) > posts.length (1) → runPhotoMatcher
-      await (service as any).runPhotoMatcher(posts, photos);
+      await (service as any).runBatchPhotoMatcher(posts, photos);
 
-      expect(runPhotoMatcherSpy).toHaveBeenCalledWith(posts, photos);
+      expect(batchMatcherSpy).toHaveBeenCalledWith(posts, photos);
     });
 
-    it('runPhotoMatcher returns posts unchanged when photos array is empty', async () => {
+    it('runBatchPhotoMatcher returns posts unchanged when photos array is empty', async () => {
       const posts = [makePost(1), makePost(2)];
 
-      const result = await (service as any).runPhotoMatcher(posts, []);
+      const result = await (service as any).runBatchPhotoMatcher(posts, []);
 
       expect(result).toEqual(posts);
     });
+  });
 
-    it('runPhotoMatcher returns posts unchanged when photos is undefined', async () => {
-      const posts = [makePost(1)];
+  // ─────────────────────────────────────────────
+  // runBatchPhotoMatcher — photo distribution scenarios
+  // ─────────────────────────────────────────────
+  describe('runBatchPhotoMatcher', () => {
+    let mockLangchainModel: { invoke: jest.Mock };
 
-      const result = await (service as any).runPhotoMatcher(posts, undefined);
+    beforeEach(() => {
+      mockLangchainModel = { invoke: jest.fn() };
+      mockBase.getModel.mockReturnValue(mockLangchainModel as any);
+    });
+
+    it('returns posts without photos when photos array is empty', async () => {
+      const posts = [makePost(1), makePost(2), makePost(3)];
+
+      const result = await (service as any).runBatchPhotoMatcher(posts, []);
 
       expect(result).toEqual(posts);
+      expect(mockLangchainModel.invoke).not.toHaveBeenCalled();
+    });
+
+    it('assigns 1 photo to 1 post, leaves the other 2 posts without photos', async () => {
+      const posts = [makePost(1), makePost(2), makePost(3)];
+      const photos = [makePhoto('p1', 'https://cdn.example.com/p1.jpg')];
+
+      const aiResponse = {
+        assignments: [
+          { postDay: 1, photoIds: ['p1'] },
+          { postDay: 2, photoIds: [] },
+          { postDay: 3, photoIds: [] },
+        ],
+      };
+      mockLangchainModel.invoke.mockResolvedValue({ content: '{}' });
+      mockBase.extractTextContent.mockReturnValue(JSON.stringify(aiResponse));
+      mockBase.safeParseJson.mockReturnValue(aiResponse);
+
+      const result: TContentPlanPost[] = await (
+        service as any
+      ).runBatchPhotoMatcher(posts, photos);
+
+      const withPhoto = result.filter((p) => p.photos.length > 0);
+      const withoutPhoto = result.filter((p) => p.photos.length === 0);
+      expect(withPhoto).toHaveLength(1);
+      expect(withoutPhoto).toHaveLength(2);
+      expect(withPhoto[0].photos[0].photoId).toBe('p1');
+    });
+
+    it('assigns 2 photos to 2 posts, leaves 1 post without a photo', async () => {
+      const posts = [makePost(1), makePost(2), makePost(3)];
+      const photos = [
+        makePhoto('p1', 'https://cdn.example.com/p1.jpg'),
+        makePhoto('p2', 'https://cdn.example.com/p2.jpg'),
+      ];
+
+      const aiResponse = {
+        assignments: [
+          { postDay: 1, photoIds: ['p1'] },
+          { postDay: 2, photoIds: ['p2'] },
+          { postDay: 3, photoIds: [] },
+        ],
+      };
+      mockLangchainModel.invoke.mockResolvedValue({ content: '{}' });
+      mockBase.extractTextContent.mockReturnValue(JSON.stringify(aiResponse));
+      mockBase.safeParseJson.mockReturnValue(aiResponse);
+
+      const result: TContentPlanPost[] = await (
+        service as any
+      ).runBatchPhotoMatcher(posts, photos);
+
+      expect(result.filter((p) => p.photos.length > 0)).toHaveLength(2);
+      expect(result.filter((p) => p.photos.length === 0)).toHaveLength(1);
+    });
+
+    it('maps 3 photos 1:1 to 3 posts', async () => {
+      const posts = [makePost(1), makePost(2), makePost(3)];
+      const photos = [
+        makePhoto('p1', 'https://cdn.example.com/p1.jpg'),
+        makePhoto('p2', 'https://cdn.example.com/p2.jpg'),
+        makePhoto('p3', 'https://cdn.example.com/p3.jpg'),
+      ];
+
+      const aiResponse = {
+        assignments: [
+          { postDay: 1, photoIds: ['p1'] },
+          { postDay: 2, photoIds: ['p2'] },
+          { postDay: 3, photoIds: ['p3'] },
+        ],
+      };
+      mockLangchainModel.invoke.mockResolvedValue({ content: '{}' });
+      mockBase.extractTextContent.mockReturnValue(JSON.stringify(aiResponse));
+      mockBase.safeParseJson.mockReturnValue(aiResponse);
+
+      const result: TContentPlanPost[] = await (
+        service as any
+      ).runBatchPhotoMatcher(posts, photos);
+
+      expect(result[0].photos[0].photoId).toBe('p1');
+      expect(result[1].photos[0].photoId).toBe('p2');
+      expect(result[2].photos[0].photoId).toBe('p3');
+    });
+
+    it('distributes 5 photos across 3 posts via AI and all photos are used', async () => {
+      const posts = [makePost(1), makePost(2), makePost(3)];
+      const photos = [
+        makePhoto('p1', 'https://cdn.example.com/p1.jpg'),
+        makePhoto('p2', 'https://cdn.example.com/p2.jpg'),
+        makePhoto('p3', 'https://cdn.example.com/p3.jpg'),
+        makePhoto('p4', 'https://cdn.example.com/p4.jpg'),
+        makePhoto('p5', 'https://cdn.example.com/p5.jpg'),
+      ];
+
+      const aiResponse = {
+        assignments: [
+          { postDay: 1, photoIds: ['p1', 'p2'] },
+          { postDay: 2, photoIds: ['p3'] },
+          { postDay: 3, photoIds: ['p4', 'p5'] },
+        ],
+      };
+      mockLangchainModel.invoke.mockResolvedValue({ content: '{}' });
+      mockBase.extractTextContent.mockReturnValue(JSON.stringify(aiResponse));
+      mockBase.safeParseJson.mockReturnValue(aiResponse);
+
+      const result: TContentPlanPost[] = await (
+        service as any
+      ).runBatchPhotoMatcher(posts, photos);
+
+      const allAssignedIds = result.flatMap((p) =>
+        p.photos.map((ph) => ph.photoId),
+      );
+      expect(allAssignedIds).toHaveLength(5);
+      expect(allAssignedIds).toEqual(
+        expect.arrayContaining(['p1', 'p2', 'p3', 'p4', 'p5']),
+      );
+    });
+
+    it('distributes unused photos to posts with fewest photos when AI skips some', async () => {
+      const posts = [makePost(1), makePost(2), makePost(3)];
+      const photos = [
+        makePhoto('p1', 'https://cdn.example.com/p1.jpg'),
+        makePhoto('p2', 'https://cdn.example.com/p2.jpg'),
+        makePhoto('p3', 'https://cdn.example.com/p3.jpg'),
+        makePhoto('p4', 'https://cdn.example.com/p4.jpg'),
+      ];
+
+      // AI assigns only p1-p3, leaving p4 unused
+      const aiResponse = {
+        assignments: [
+          { postDay: 1, photoIds: ['p1'] },
+          { postDay: 2, photoIds: ['p2'] },
+          { postDay: 3, photoIds: ['p3'] },
+        ],
+      };
+      mockLangchainModel.invoke.mockResolvedValue({ content: '{}' });
+      mockBase.extractTextContent.mockReturnValue(JSON.stringify(aiResponse));
+      mockBase.safeParseJson.mockReturnValue(aiResponse);
+
+      const result: TContentPlanPost[] = await (
+        service as any
+      ).runBatchPhotoMatcher(posts, photos);
+
+      const allAssignedIds = result.flatMap((p) =>
+        p.photos.map((ph) => ph.photoId),
+      );
+      expect(allAssignedIds).toContain('p4');
+      expect(allAssignedIds).toHaveLength(4);
+    });
+
+    it('falls back to assignPhotosDirect when AI call throws an error', async () => {
+      const posts = [makePost(1), makePost(2), makePost(3)];
+      const photos = [
+        makePhoto('p1', 'https://cdn.example.com/p1.jpg'),
+        makePhoto('p2', 'https://cdn.example.com/p2.jpg'),
+        makePhoto('p3', 'https://cdn.example.com/p3.jpg'),
+        makePhoto('p4', 'https://cdn.example.com/p4.jpg'),
+      ];
+
+      mockLangchainModel.invoke.mockRejectedValue(new Error('AI timeout'));
+
+      const result: TContentPlanPost[] = await (
+        service as any
+      ).runBatchPhotoMatcher(posts, photos);
+
+      // Falls back to assignPhotosDirect: index-based 1:1 mapping
+      expect(result[0].photos[0].photoId).toBe('p1');
+      expect(result[1].photos[0].photoId).toBe('p2');
+      expect(result[2].photos[0].photoId).toBe('p3');
+    });
+
+    it('falls back to assignPhotosDirect when AI returns invalid JSON that fails Zod', async () => {
+      const posts = [makePost(1), makePost(2), makePost(3)];
+      const photos = [
+        makePhoto('p1', 'https://cdn.example.com/p1.jpg'),
+        makePhoto('p2', 'https://cdn.example.com/p2.jpg'),
+        makePhoto('p3', 'https://cdn.example.com/p3.jpg'),
+        makePhoto('p4', 'https://cdn.example.com/p4.jpg'),
+      ];
+
+      mockLangchainModel.invoke.mockResolvedValue({ content: '{}' });
+      mockBase.extractTextContent.mockReturnValue('{}');
+      // safeParseJson returns object missing 'assignments' — Zod will reject
+      mockBase.safeParseJson.mockReturnValue({ wrong_field: [] });
+
+      const result: TContentPlanPost[] = await (
+        service as any
+      ).runBatchPhotoMatcher(posts, photos);
+
+      // Zod throws → fallback: index-based mapping
+      expect(result[0].photos[0].photoId).toBe('p1');
+      expect(result[1].photos[0].photoId).toBe('p2');
+      expect(result[2].photos[0].photoId).toBe('p3');
     });
   });
 
