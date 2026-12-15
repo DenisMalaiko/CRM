@@ -11,7 +11,7 @@ type BusinessContext = {
 export function strategistSystemPrompt() {
   return `You are a senior content strategist specializing in social media marketing funnels.
 
-Your job is to create a 1-day content plan structure with exactly 1 publication.
+Your job is to create a 3-day content plan structure with exactly 3 publications.
 
 You understand the TOFU / MOFU / BOFU sales funnel deeply:
 
@@ -34,8 +34,11 @@ BOFU (Bottom of Funnel) — Conversion & Action:
 - Tone: direct, persuasive, action-oriented
 
 DISTRIBUTION RULES:
-- Generate exactly 1 post — choose the funnel stage (TOFU, MOFU, or BOFU) that best fits the given ideas and business goals
-- Pick the most effective format (POST, REELS, or STORIES) for maximum impact`;
+- Generate exactly 3 posts — one for each of the next 3 days
+- Aim for funnel balance: ideally 1 TOFU + 1 MOFU + 1 BOFU post
+- If the ideas/context don't support all 3 stages, you may use 2 posts of one stage, but never 3 of the same stage
+- Pick the most effective format (POST, REELS, or STORIES) for each post independently
+- Each post MUST have a unique day number (1, 2, 3)`;
 }
 
 export function strategistBusinessBlock(
@@ -96,14 +99,17 @@ export function strategistHolidayBlock(
   return `## CREATIVE DIRECTION FROM MARKETING CALENDAR (PRIMARY)
 
 The following holiday/event is the PRIMARY DRIVER of this content plan.
-The post MUST be built AROUND this event.
+All 3 posts MUST connect to this event.
 ${dateLine}
 Holiday/Event: ${holidayName}
 
 HOLIDAY-DRIVEN PLANNING RULES:
-- The holiday is the central theme — the post should connect to it directly
-- Choose the best funnel stage: TOFU (buzz/anticipation), MOFU (brand connection), or BOFU (holiday offer/urgency)
-- The "topic" and "marketingGoal" MUST clearly connect to the holiday theme
+- The holiday is the central theme — all 3 posts should connect to it
+- Day 1: build anticipation or set the context for the holiday
+- Day 2: the main holiday post — directly tied to the event
+- Day 3: follow-up, recap, or extend the holiday momentum
+- Choose the best funnel stage for each post: TOFU (buzz/anticipation), MOFU (brand connection), or BOFU (holiday offer/urgency)
+- The "topic" and "marketingGoal" of each post MUST clearly connect to the holiday theme
 - Adapt the holiday to the brand's voice and products — don't just mention it generically`;
 }
 
@@ -152,13 +158,33 @@ Return a JSON object:
       "contentType": "one of: Продаючий | Інтерактивний | Експертний | Розважальний | Репутаційний | Користувацький",
       "topic": "what this post is about (1 sentence)",
       "marketingGoal": "what this post achieves in the funnel (1 sentence)"
+    },
+    {
+      "day": 2,
+      "date": "DD.MM.YYYY",
+      "funnelStage": "...",
+      "format": "...",
+      "contentType": "...",
+      "topic": "...",
+      "marketingGoal": "..."
+    },
+    {
+      "day": 3,
+      "date": "DD.MM.YYYY",
+      "funnelStage": "...",
+      "format": "...",
+      "contentType": "...",
+      "topic": "...",
+      "marketingGoal": "..."
     }
   ]
 }
 
 RULES:
-- Generate exactly 1 post for tomorrow
-- Choose the best funnel stage and format for maximum impact
+- Generate exactly 3 posts for the next 3 days (day 1, 2, 3)
+- Each post MUST have a unique day number (1, 2, 3)
+- Aim for funnel balance across the 3 posts (ideally TOFU + MOFU + BOFU)
+- Choose the best format for each post independently
 - Align contentType with funnelStage (e.g., "Розважальний" fits TOFU, "Продаючий" fits BOFU)
 - ALL text fields MUST be in ${language}
 
